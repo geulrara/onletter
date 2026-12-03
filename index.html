@@ -1,140 +1,127 @@
-<!doctype html>
-<html lang="ko"
-  ><head
-    ><meta charset="utf-8" /><meta
-      name="viewport"
-      content="width=device-width,initial-scale=1" /><title
-      >온레터 — 소중한 날의 첫인사</title
-    ><meta
-      name="description"
-      content="마음을 닮은 모바일 초대장. 테마를 고르고 나만의 초대장을 완성하세요." />
+<!DOCTYPE html>
+<html lang="ko">
+  <head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width,initial-scale=1">
+    <title>온레터 — 소중한 날의 첫인사</title>
+    <meta name="description" content="마음을 닮은 모바일 초대장. 테마를 고르고 나만의 초대장을 완성하세요." />
     <link rel="icon" type="image/png" href="./_assets/img/logo_symbol.png" />
     <link rel="stylesheet" href="./_assets/css/style.css" />
   </head>
   <body>
-    <div id="app"
-      ><header
-        ><a class="logo" href="#"><img src="./_assets/img/logo.svg" alt="온레터" width="83" height="16" /></a
-        ><nav
-          ><a href="#themes">초대장 테마</a><a href="#how">이용 안내</a
-          ><a href="#faq">자주 묻는 질문</a></nav
-        ><button class="outline" id="my-invites"
-          >내 초대장</button
-        ></header
-      ><main
-        ><section class="hero"
-          ><div class="hero-inner"
-            ><div
-              ><div class="eyebrow">A LETTER FOR YOUR SPECIAL DAY</div
-              ><h1>소중한 날의 첫인사,<br />당신의 마음을 <em>담아.</em></h1
-              ><p class="desc"
-                >우리다운 시작을, 가장 아름답게 전하세요.<br />취향을 담은
-                모바일 초대장을 온레터에서 만나보세요.</p
-              ><button
-                class="primary"
-                id="browse-themes"
-                >나만의 초대장 만들기</button
-              ><div class="fine"
-                >테마 미리보기는 무료로, 시작은 가볍게.</div
-              ></div
-            ><div class="hero-art"
-              ><div class="orb"></div
-              ><div class="invite"
-                ><div class="over">WE ARE GETTING MARRIED</div
-                ><div class="flower">❧</div
-                ><div class="script">Our beginning</div
-                ><div class="names">아름 &nbsp; 그리고 &nbsp; 다운</div
-                ><div class="date"
-                  >2027. 05. 22. SAT 12:00<br />그랜드 하우스 가든홀</div
-                ></div
-              ><div class="phone"
-                ><div class="photo"></div
-                ><div class="phone-text"
-                  >아름, 다운의 결혼식<small
-                    >2027. 05. 22 · SATURDAY</small
-                  ></div
-                ></div
-              ><div class="floating"
-                ><span>✧</span> 마음에 남는 초대, 온레터</div
-              ></div
-            ></div
-          ></section
-        ><div class="benefits"
-          ><div><b>✧</b> 취향을 담은 디자인</div
-          ><div><b>▧</b> 모바일에 꼭 맞게</div
-          ><div><b>♡</b> 간편한 링크 공유</div></div
-        ><section class="section" id="themes"
-          ><div class="section-head"
-            ><div
-              ><div class="eyebrow">FIND YOUR MOMENT</div
-              ><h2>어떤 순간을 초대하시나요?</h2
-              ><p>당신의 이야기에 어울리는 테마를 골라보세요.</p></div
-            ><a class="guide-link" href="#how"
-              >선택부터 완성까지, 이용 가이드</a
-            ></div
-          ><div class="tabs" role="group" aria-label="행사 종류"
-            ><button class="tab active" data-filter="all">전체</button
-            ><button class="tab" data-filter="wedding">웨딩</button
-            ><button class="tab" data-filter="baby">돌잔치</button
-            ><button class="tab" data-filter="party">파티 · 모임</button
-            ><button class="tab" data-filter="saved">♡ 찜한 테마</button></div
-          ><div class="grid" id="cards"></div></section
-        ><section class="steps" id="how"
-          ><div class="eyebrow">SIMPLE & SPECIAL</div
-          ><h2>설레는 시작부터, 초대까지 간편하게</h2
-          ><div class="step-grid"
-            ><div
-              ><div class="step-icon">▧</div><h3>마음에 드는 테마 선택</h3
-              ><p
-                >다양한 디자인을 둘러보고<br />우리에게 어울리는 테마를
-                골라요.</p
-              ></div
-            ><div
-              ><div class="step-icon">⌕</div><h3>미리보고 결제하기</h3
-              ><p>완성된 모습을 확인한 후<br />선택한 테마로 시작해요.</p></div
-            ><div
-              ><div class="step-icon">✎</div><h3>나만의 이야기 입력</h3
-              ><p
-                >이름, 날짜, 장소와 인사말로<br />우리의 초대장을 채워요.</p
-              ></div
-            ><div
-              ><div class="step-icon">♧</div><h3>링크로 마음 전하기</h3
-              ><p
-                >완성된 초대장 링크를 복사해<br />소중한 사람들에게 전해요.</p
-              ></div
-            ></div
-          ></section
-        ><section class="section" id="faq"
-          ><h2>궁금한 점이 있으신가요?</h2
-          ><details><summary>결제와 초대장 발급은 어떻게 이용하나요?</summary
-            ><p
-              >현재 체험 버전으로, 실제 금액이 청구되지 않는 데모 결제를
-              제공합니다. 입력한 정보는 이 브라우저에 저장되며, 발급한 체험
-              링크에는 초대장 내용이 포함됩니다.</p
-            ></details
-          ><details><summary>완성 후 내용을 수정할 수 있나요?</summary
-            ><p
-              >상단의 내 초대장에서 수정할 수 있습니다. 수정 후 새로 발급되는
-              링크를 다시 공유해주세요.</p
-            ></details
-          ></section
-        ></main
-      ><footer
-        ><div class="logo footer-logo">온레터</div
-        ><div
-          >마음을 담아, 오래 기억될 초대.<br /><br />© 2026 ONLETTER. &nbsp;
-          체험 서비스</div
-        ></footer
-      ></div
-    ><dialog id="modal"
-      ><div class="modal-head"
-        ><h2 id="mtitle"></h2
-        ><button class="close" aria-label="닫기" id="close-modal"
-          >×</button
-        ></div
-      ><div class="modal-body" id="mbody"></div></dialog
-    ><div id="toast" class="toast hidden" role="status"></div
-    >
+    <div id="app">
+      <header>
+        <a class="logo" href="#">
+          <img src="./_assets/img/logo.svg" alt="온레터" width="83" height="16" />
+        </a>
+        <nav>
+          <a href="#themes">초대장 테마</a>
+          <a href="#how">이용 안내</a>
+          <a href="#faq">자주 묻는 질문</a>
+        </nav>
+        <button class="outline" id="my-invites">내 초대장</button>
+      </header>
+      <main>
+        <section class="hero">
+          <div class="hero-inner">
+            <div>
+              <div class="eyebrow">A LETTER FOR YOUR SPECIAL DAY</div>
+              <h1>소중한 날의 첫인사,<br />당신의 마음을 <em>담아.</em></h1>
+              <p class="desc">우리다운 시작을, 가장 아름답게 전하세요.<br />취향을 담은 모바일 초대장을 온레터에서 만나보세요.</p>
+              <button class="primary" id="browse-themes">나만의 초대장 만들기</button>
+              <div class="fine">테마 미리보기는 무료로, 시작은 가볍게.</div>
+            </div>
+            <div class="hero-art">
+              <div class="orb"></div>
+              <div class="invite">
+                <div class="over">WE ARE GETTING MARRIED</div>
+                <div class="flower">❧</div>
+                <div class="script">Our beginning</div>
+                <div class="names">아름 &nbsp; 그리고 &nbsp; 다운</div>
+                <div class="date">2027. 05. 22. SAT 12:00<br />그랜드 하우스 가든홀</div>
+              </div>
+              <div class="phone">
+                <div class="photo"></div>
+                <div class="phone-text">아름, 다운의 결혼식<small>2027. 05. 22 · SATURDAY</small></div>
+              </div>
+              <div class="floating"><span>✧</span> 마음에 남는 초대, 온레터</div>
+            </div>
+          </div>
+        </section>
+        <div class="benefits">
+          <div><b>✧</b> 취향을 담은 디자인</div>
+          <div><b>▧</b> 모바일에 꼭 맞게</div>
+          <div><b>♡</b> 간편한 링크 공유</div>
+        </div>
+        <section class="section" id="themes">
+          <div class="section-head">
+            <div>
+              <div class="eyebrow">FIND YOUR MOMENT</div>
+              <h2>어떤 순간을 초대하시나요?</h2>
+              <p>당신의 이야기에 어울리는 테마를 골라보세요.</p>
+            </div>
+            <a class="guide-link" href="#how">선택부터 완성까지, 이용 가이드</a>
+          </div>
+          <div class="tabs" role="group" aria-label="행사 종류">
+            <button class="tab active" data-filter="all">전체</button>
+            <button class="tab" data-filter="wedding">웨딩</button>
+            <button class="tab" data-filter="baby">돌잔치</button>
+            <button class="tab" data-filter="party">파티 · 모임</button>
+            <button class="tab" data-filter="saved">♡ 찜한 테마</button>
+          </div>
+          <div class="grid" id="cards"></div>
+        </section>
+        <section class="steps" id="how">
+          <div class="eyebrow">SIMPLE & SPECIAL</div>
+          <h2>설레는 시작부터, 초대까지 간편하게</h2>
+          <div class="step-grid">
+            <div>
+              <div class="step-icon">▧</div>
+              <h3>마음에 드는 테마 선택</h3>
+              <p>다양한 디자인을 둘러보고<br />우리에게 어울리는 테마를 골라요.</p>
+            </div>
+            <div>
+              <div class="step-icon">⌕</div>
+              <h3>미리보고 결제하기</h3>
+              <p>완성된 모습을 확인한 후<br />선택한 테마로 시작해요.</p>
+            </div>
+            <div>
+              <div class="step-icon">✎</div>
+              <h3>나만의 이야기 입력</h3>
+              <p>이름, 날짜, 장소와 인사말로<br />우리의 초대장을 채워요.</p>
+            </div>
+            <div>
+              <div class="step-icon">♧</div>
+              <h3>링크로 마음 전하기</h3>
+              <p>완성된 초대장 링크를 복사해<br />소중한 사람들에게 전해요.</p>
+            </div>
+          </div>
+        </section>
+        <section class="section" id="faq">
+          <h2>궁금한 점이 있으신가요?</h2>
+          <details>
+            <summary>결제와 초대장 발급은 어떻게 이용하나요?</summary>
+            <p>현재 체험 버전으로, 실제 금액이 청구되지 않는 데모 결제를 제공합니다. 입력한 정보는 이 브라우저에 저장되며, 발급한 체험 링크에는 초대장 내용이 포함됩니다.</p>
+          </details>
+          <details>
+            <summary>완성 후 내용을 수정할 수 있나요?</summary>
+            <p>상단의 내 초대장에서 수정할 수 있습니다. 수정 후 새로 발급되는 링크를 다시 공유해주세요.</p>
+          </details>
+        </section>
+      </main>
+      <footer>
+        <div class="logo footer-logo">온레터</div>
+        <div>마음을 담아, 오래 기억될 초대.<br /><br />© 2026 ONLETTER. &nbsp; 체험 서비스</div>
+      </footer>
+    </div>
+    <dialog id="modal">
+      <div class="modal-head">
+        <h2 id="mtitle"></h2>
+        <button class="close" aria-label="닫기" id="close-modal">×</button>
+      </div>
+      <div class="modal-body" id="mbody"></div>
+    </dialog>
+    <div id="toast" class="toast hidden" role="status"></div>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/gsap.min.js"></script>
     <script src="./_assets/js/slides.js"></script>
   </body>
