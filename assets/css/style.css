@@ -1,5 +1,5 @@
 @import url("https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;600;700&family=Noto+Serif+KR:wght@400;500;600&display=swap");
-:root { --ink: #263d34; --green: #345b47; --muted: #7d827c; --line: #e5e7df; --paper: #f7f8f2; }
+:root { --ink: #263d34; --green: #345b47; --muted: #7d827c; --line: #e5e7df; --paper: #f7f8f2; --invitation-ratio: 6 / 19; }
 * { box-sizing: border-box; }
 body { margin: 0; color: var(--ink); font-family: "Noto Sans KR", sans-serif; font-size: 16px; background: #fff; }
 button, a, input, textarea, select { font: inherit; }
@@ -51,7 +51,7 @@ nav a:hover { color: #7b925b; }
 .tab.active { background: var(--green); color: white; border-color: var(--green); }
 .grid { display: grid; grid-template-columns: minmax(0, 1fr); gap: 20px 14px; }
 .card { min-width: 0; }
-.thumb { aspect-ratio: 9 / 16; background: #f3f2ed; border-radius: 8px; position: relative; display: flex; align-items: center; justify-content: center; overflow: hidden; cursor: pointer; }
+.thumb { aspect-ratio: var(--invitation-ratio); background: #f3f2ed; border-radius: 8px; position: relative; display: flex; align-items: center; justify-content: center; overflow: hidden; cursor: pointer; }
 .thumb .invite { width: 100%; height: 100%; padding: 18px; box-shadow: none; transition: transform 0.3s; }
 .thumb:hover .invite { transform: scale(1.02); }
 .thumb .invite .flower { font-size: 47px; }
@@ -168,11 +168,11 @@ dialog::backdrop { background: #1b2e2680; backdrop-filter: blur(4px); }
 .preview-settings h3 { font: 500 1.45rem "Noto Serif KR", serif; margin: 0.25rem 0 0.5rem; }
 .preview-settings .notice { font-size: 0.84rem; color: #606b62; }
 .preview-stage { display: grid; gap: 12px; min-width: 0; }
-.preview-device { --card-bg: #fdfcf4; --card-ink: #344b37; --card-accent: #526b45; --card-border: #d9dfcb; --card-soft: #e9eedf; min-width: 0; height: 430px; display: flex; flex-direction: column; padding: 16px; border: 1px solid var(--line); border-radius: 22px; background: #eff2e9; }
+.preview-device { --card-bg: #fdfcf4; --card-ink: #344b37; --card-accent: #526b45; --card-border: #d9dfcb; --card-soft: #e9eedf; width: min(100%, 240px); margin-inline: auto; padding: 16px; border: 1px solid var(--line); border-radius: 22px; background: #eff2e9; }
 .preview-device[data-theme="1"] { --card-bg: #fffaf4; --card-ink: #543b32; --card-accent: #795746; --card-border: #e8d7ca; --card-soft: #f3e8dd; }
 .preview-device[data-theme="2"] { --card-bg: #faf0e8; --card-ink: #654c40; --card-accent: #795646; --card-border: #e9d4c5; --card-soft: #f1e1d4; }
 .preview-device[data-theme="3"] { --card-bg: #24394b; --card-ink: #f7eed8; --card-accent: #e2cb93; --card-border: #617184; --card-soft: #31495c; background: #e9edf0; }
-.preview-page { flex: 1; min-height: 0; overflow: auto; overscroll-behavior: contain; padding: 24px 19px; border-radius: 14px; background: var(--card-bg); color: var(--card-ink); text-align: center; font-size: 0.875rem; }
+.preview-page { aspect-ratio: var(--invitation-ratio); overflow: auto; overscroll-behavior: contain; padding: 24px 19px; border-radius: 14px; background: var(--card-bg); color: var(--card-ink); text-align: center; font-size: 0.875rem; }
 .preview-page h3 { font: 500 1.45rem "Noto Serif KR", serif; margin: 8px 0 15px; }
 .preview-page p { line-height: 1.7; margin: 10px 0; white-space: pre-line; overflow-wrap: anywhere; }
 .preview-page .eyebrow { color: var(--card-accent); letter-spacing: 2px; }
@@ -185,7 +185,7 @@ dialog::backdrop { background: #1b2e2680; backdrop-filter: blur(4px); }
 .preview-index button { padding: 7px 3px; border: 1px solid var(--line); border-radius: 5px; background: white; color: var(--ink); font-size: 0.81rem; }
 .preview-index button[aria-current="step"] { background: var(--green); color: white; }
 .preview-gallery-img { display: block; width: 100%; height: 220px; object-fit: cover; border-radius: 8px; background: var(--card-soft); }
-.preview-gallery-controls { margin-top: 12px; }
+.preview-gallery-controls { flex-wrap: wrap; margin-top: 12px; }
 .preview-rows { list-style: none; padding: 0; margin: 18px 0; text-align: left; }
 .preview-rows li { display: grid; gap: 5px; border-bottom: 1px solid var(--card-border); padding: 10px 0; overflow-wrap: anywhere; }
 .preview-map { border: 1px solid var(--card-border); background: var(--card-soft); border-radius: 8px; padding: 18px 10px; margin: 12px 0; }
@@ -199,7 +199,7 @@ dialog::backdrop { background: #1b2e2680; backdrop-filter: blur(4px); }
   .preview-intro { grid-row: 1; }
   .preview-stage { grid-row: 2; }
   .preview-actions { grid-row: 3; }
-  .preview-device { height: 365px; padding: 10px; }
+  .preview-device { padding: 10px; }
   .preview-page { padding: 16px 13px; }
   .preview-page .flower { margin-top: 12px; }
   .preview-gallery-img { height: 183px; }
