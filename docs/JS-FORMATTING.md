@@ -26,6 +26,6 @@ closeButton.addEventListener("click", () => {
 });
 ```
 
-동작에 필요한 애니메이션 값처럼 실행 중 계산되는 값은 동작을 담당하는 JS에 둡니다. 온레터의 저장 시 Prettier 설정은 HTML에 적용되므로, JavaScript는 이 문서를 기준으로 검토합니다.
+동작에 필요한 애니메이션 값처럼 실행 중 계산되는 값은 동작을 담당하는 JS에 둡니다.
 
-함께 참고할 문서 · [HTML 정렬 규칙](HTML-FORMATTING.md) · [CSS 정렬 규칙](CSS-FORMATTING.md)
+함께 참고할 문서 · [Prettier 설정 재사용](PRETTIER-SETUP.md) · [HTML 정렬 규칙](HTML-FORMATTING.md) · [CSS 정렬 규칙](CSS-FORMATTING.md)

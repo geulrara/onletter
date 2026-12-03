@@ -28,6 +28,6 @@
 }
 ```
 
-한 줄 규칙 예시는 단일 선택자에 적용합니다. 여러 선택자를 병합할 때는 선언을 한 번만 작성하고 공백 두 칸을 들여씁니다. 온레터의 저장 시 Prettier 설정은 HTML에 적용되므로, CSS는 이 문서를 기준으로 검토합니다.
+한 줄 규칙 예시는 단일 선택자에 적용합니다. 여러 선택자를 병합할 때는 선언을 한 번만 작성하고 공백 두 칸을 들여씁니다.
 
-함께 참고할 문서 · [HTML 정렬 규칙](HTML-FORMATTING.md) · [JavaScript 정렬 규칙](JS-FORMATTING.md)
+함께 참고할 문서 · [Prettier 설정 재사용](PRETTIER-SETUP.md) · [HTML 정렬 규칙](HTML-FORMATTING.md) · [JavaScript 정렬 규칙](JS-FORMATTING.md)

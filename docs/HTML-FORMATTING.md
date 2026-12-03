@@ -18,12 +18,16 @@
 - 설정 적용 후 HTML 파일을 정렬하고, 태그 구조와 내용 및 인라인 공백이 유지되는지 확인해줘.
 ```
 
-## 설정 파일 재사용
+## 정렬 예시
 
-다른 프로젝트의 루트에 [Prettier 설정](../.prettierrc.json), [VS Code 저장 설정](../.vscode/settings.json), [확장 추천](../.vscode/extensions.json)을 같은 경로로 복사합니다. 기존 설정이 있으면 HTML 규칙과 확장 추천 항목을 병합합니다.
+```html
+<section class="themes" aria-labelledby="themes-title">
+  <h2 id="themes-title">초대장 테마</h2>
+  <p>마음에 드는 <strong>테마</strong>를 골라보세요.</p>
+  <div class="theme-grid" id="theme-cards"></div>
+</section>
+```
 
-VS Code에서 프로젝트 폴더를 열고 Prettier 확장이 활성화되어 있으면 `.html` 파일을 저장할 때 정렬이 적용됩니다. 터미널에서 검사하려면 프로젝트 루트에서 `npx prettier --check "**/*.html"`을 실행합니다.
+중첩된 요소는 공백 두 칸을 들여씁니다. 짧은 요소는 한 줄로 두고, 인라인 태그 앞뒤의 공백은 문장에 맞게 유지합니다.
 
-Prettier는 120자를 줄바꿈 기준으로 사용합니다. 인라인 요소 사이의 공백을 보존해야 하는 마크업에서는 태그가 기준과 다르게 줄바꿈될 수 있습니다.
-
-함께 참고할 문서 · [CSS 정렬 규칙](CSS-FORMATTING.md) · [JavaScript 정렬 규칙](JS-FORMATTING.md)
+함께 참고할 문서 · [Prettier 설정 재사용](PRETTIER-SETUP.md) · [CSS 정렬 규칙](CSS-FORMATTING.md) · [JavaScript 정렬 규칙](JS-FORMATTING.md)
