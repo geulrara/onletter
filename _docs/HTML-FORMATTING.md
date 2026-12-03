@@ -14,6 +14,7 @@
 - 같은 요소 안에서 중복 class 이름은 한 번만 쓰고, 반복되는 스타일은 CSS로, 공통 동작은 외부 JS로 관리해줘.
 - 빈 줄은 큰 구성 단위를 설명하는 주석 앞에만 넣고, 주석은 구조만으로 목적이 드러나지 않을 때 사용해줘.
 - pre, textarea, 그리고 공백 보존 스타일이 적용된 영역의 텍스트와 줄바꿈을 유지해줘.
+- span, img 등 inline-style 태그는 한 줄로 유지해줘.
 - 루트의 .prettierrc.json에 HTML 규칙을 추가해줘. VS Code에서 HTML 저장 시 Prettier가 실행되도록 .vscode/settings.json에 HTML 전용 설정을 추가하고, 확장 추천에 esbenp.prettier-vscode를 포함해줘. 기존 설정 파일이 있으면 필요한 항목만 병합해줘.
 - 설정 적용 후 HTML 파일을 정렬하고, 태그 구조와 내용 및 인라인 공백이 유지되는지 확인해줘.
 ```
@@ -24,7 +25,9 @@
 <section class="themes" aria-labelledby="themes-title">
   <h2 id="themes-title">초대장 테마</h2>
   <p>마음에 드는 <strong>테마</strong>를 골라보세요.</p>
-  <div class="theme-grid" id="theme-cards"></div>
+  <div class="theme-grid" id="theme-cards">
+      <img src="주소" width="가로" height="세로" alt="설명"><span>모던</span><span>심플</span><span>세련</span>
+  </div>
 </section>
 ```
 

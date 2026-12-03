@@ -22,3 +22,10 @@
 온레터 이용 중 궁금한 점이나 불편한 점은 아래 이메일로 알려주세요.
 
 [geulrara@kakao.com](https://mail.google.com/mail/?view=cm&fs=1&to=geulrara%40kakao.com)
+
+## 개발 문서
+
+- [Prettier 설정](_docs/PRETTIER-SETUP.md)
+- [HTML 정렬 규칙](_docs/HTML-FORMATTING.md)
+- [CSS 정렬 규칙](_docs/CSS-FORMATTING.md)
+- [JavaScript 정렬 규칙](_docs/JS-FORMATTING.md)
