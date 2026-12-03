@@ -16,14 +16,14 @@ function collectEdits(nodes, css, edits) {
     if (ignored || !node.nodes?.length) continue;
     if (
       node.type === "css-rule" &&
-      node.selector?.nodes?.length === 1 &&
-      /^[.#]/.test(node.raws.selector) &&
+      (node.selector?.nodes?.length > 1 || /^[.#]/.test(node.raws.selector)) &&
       node.nodes.every((child) => child.type === "css-decl")
     ) {
       const header = css.slice(startOffset, node.nodes[0].source.startOffset).trimEnd();
+      const selectors = header.includes("/*") ? header : header.replace(/,[ \t]*\n[ \t]*/g, ", ");
       const declarations = node.nodes.map(({ source }) => css.slice(source.startOffset, source.endOffset));
-      if (![header, ...declarations].some((part) => part.includes("\n"))) {
-        edits.push({ start: startOffset, end: endOffset, value: `${header} ${declarations.join(" ")} }` });
+      if (![selectors, ...declarations].some((part) => part.includes("\n"))) {
+        edits.push({ start: startOffset, end: endOffset, value: `${selectors} ${declarations.join(" ")} }` });
         continue;
       }
     }

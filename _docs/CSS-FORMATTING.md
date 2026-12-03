@@ -6,7 +6,7 @@
 프로젝트의 CSS를 아래 기준으로 정리해줘.
 
 - 공백 2칸으로 들여쓰고, 클래스나 ID를 기준으로 하는 단일 선택자 규칙은 선언까지 한 줄에 배치해줘.
-- 동일한 선언을 공유하는 선택자는 하나의 규칙으로 병합하고, 쉼표로 구분한 각 선택자는 별도 줄에 배치해줘.
+- 동일한 선언을 공유하는 선택자는 하나의 규칙으로 병합하고, 선택자 사이에 쉼표와 공백을 넣어 선언까지 한 줄에 배치해줘.
 - 두 곳 이상에서 같은 역할로 사용하는 규칙은 공통 스타일 파일에 모아줘. 온레터에서는 _assets/css/style.css를 사용해줘.
 - 같은 선택자에 대한 규칙은 조건과 적용 순서가 같고 병합 후 계산된 스타일이 유지될 때 합쳐줘. 미디어 쿼리, 레이어, 상태, 선택자 우선순위가 다르면 각각 유지해줘.
 - 속성은 레이아웃과 위치, 크기와 여백, 글꼴, 시각 효과 순으로 읽기 쉽게 배치해줘. 축약 속성, 개별 속성, 대체 값의 순서가 결과에 영향을 주는 경우 기존 순서를 유지해줘.
@@ -21,13 +21,9 @@
 #toast { position: fixed; inset: auto 16px 16px; }
 
 /* 공통 버튼 포커스 */
-.primary:focus-visible,
-.outline:focus-visible {
-  outline: 2px solid currentColor;
-  outline-offset: 2px;
-}
+.primary:focus-visible, .outline:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }
 ```
 
-한 줄 규칙 예시는 단일 선택자에 적용합니다. 여러 선택자를 병합할 때는 선언을 한 번만 작성하고 공백 두 칸을 들여씁니다.
+클래스나 ID 단일 선택자와 여러 선택자가 선언을 공유하는 규칙에 한 줄 정렬을 적용합니다. 여러 줄 값이나 내부 주석이 있는 블록은 공백 두 칸으로 들여씁니다.
 
 함께 참고할 문서 · [Prettier 설정 재사용](PRETTIER-SETUP.md) · [HTML 정렬 규칙](HTML-FORMATTING.md) · [JavaScript 정렬 규칙](JS-FORMATTING.md)

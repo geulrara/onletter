@@ -16,17 +16,8 @@ body {
   font-size: 16px;
   background: #fff;
 }
-button,
-a,
-input,
-textarea,
-select {
-  font: inherit;
-}
-button,
-a {
-  cursor: pointer;
-}
+button, a, input, textarea, select { font: inherit; }
+button, a { cursor: pointer; }
 button {
   border: 0;
 }
@@ -168,18 +159,7 @@ dialog::backdrop {
 .wide { width: 100%; }
 .notice { font-size: 12px; color: #8a8c82; line-height: 1.8; }
 .field { display: block; font-size: 13px; margin: 13px 0; }
-.field input,
-.field textarea,
-.field select {
-  display: block;
-  width: 100%;
-  border: 1px solid #dce1d7;
-  border-radius: 5px;
-  padding: 10px;
-  margin-top: 7px;
-  background: white;
-  color: var(--ink);
-}
+.field input, .field textarea, .field select { display: block; width: 100%; border: 1px solid #dce1d7; border-radius: 5px; padding: 10px; margin-top: 7px; background: white; color: var(--ink); }
 .fields { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
 .checks { font-size: 13px; line-height: 1.8; display: block; margin: 18px 0; }
 .toast { position: fixed; bottom: 25px; left: 50%; transform: translateX(-50%); background: #263d34; color: white; padding: 13px 24px; border-radius: 8px; z-index: 99; font-size: 14px; }
@@ -265,26 +245,9 @@ dialog::backdrop {
     500 1.2rem "Noto Serif KR",
     serif;
 }
-.preview-controls,
-.preview-gallery-controls {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  gap: 8px;
-}
-.preview-page button,
-.preview-page a {
-  background: var(--card-soft);
-  color: var(--card-ink);
-  border: 1px solid var(--card-border);
-  padding: 7px 10px;
-  border-radius: 6px;
-}
-.preview-controls button:disabled,
-.preview-page button:disabled {
-  opacity: 0.47;
-  cursor: default;
-}
+.preview-controls, .preview-gallery-controls { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+.preview-page button, .preview-page a { background: var(--card-soft); color: var(--card-ink); border: 1px solid var(--card-border); padding: 7px 10px; border-radius: 6px; }
+.preview-controls button:disabled, .preview-page button:disabled { opacity: 0.47; cursor: default; }
 .preview-index { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; margin: 12px 0 17px; }
 .preview-index button { padding: 7px 3px; border: 1px solid var(--line); border-radius: 5px; background: white; color: var(--ink); font-size: 0.81rem; }
 .preview-index button[aria-current="step"] { background: var(--green); color: white; }
@@ -295,17 +258,7 @@ dialog::backdrop {
 .preview-map { border: 1px solid var(--card-border); background: var(--card-soft); border-radius: 8px; padding: 18px 10px; margin: 12px 0; }
 .preview-map span { display: block; font-size: 1.9rem; color: var(--card-accent); }
 .preview-guestbook label { display: block; text-align: left; margin: 9px 0; }
-.preview-guestbook input,
-.preview-guestbook textarea {
-  width: 100%;
-  display: block;
-  margin-top: 3px;
-  padding: 7px 9px;
-  border: 1px solid var(--card-border);
-  border-radius: 5px;
-  background: var(--card-bg);
-  color: var(--card-ink);
-}
+.preview-guestbook input, .preview-guestbook textarea { width: 100%; display: block; margin-top: 3px; padding: 7px 9px; border: 1px solid var(--card-border); border-radius: 5px; background: var(--card-bg); color: var(--card-ink); }
 .preview-guestbook textarea { resize: vertical; }
 @media (max-width: 800px) {
   .preview-workspace { grid-template-columns: 1fr; gap: 15px; }
