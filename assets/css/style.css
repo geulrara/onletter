@@ -1,5 +1,5 @@
 @import url("https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;600;700&family=Noto+Serif+KR:wght@400;500;600&display=swap");
-:root { --ink: #263d34; --green: #345b47; --muted: #7d827c; --line: #e5e7df; --paper: #f7f8f2; --invitation-ratio: 6 / 19; }
+:root { --ink: #263d34; --green: #345b47; --muted: #7d827c; --line: #e5e7df; --paper: #f7f8f2; --invitation-ratio: 9 / 16; }
 * { box-sizing: border-box; }
 body { margin: 0; color: var(--ink); font-family: "Noto Sans KR", sans-serif; font-size: 16px; background: #fff; }
 button, a, input, textarea, select { font: inherit; }
