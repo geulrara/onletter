@@ -67,7 +67,10 @@ nav a:hover { color: #7b925b; }
 .price { font-size: 14px; }
 .preview-btn { float: right; font-size: 12px; background: none; color: #6d776b; padding: 0; }
 .photo-invite { padding: 0 !important; background: #fff; }
-.photo-invite .cover { height: 72%; width: 100%; background: url("https://images.unsplash.com/photo-1519741497674-611481863552?auto=format&fit=crop&w=600&q=85") center/cover; }
+.photo-invite .cover { position: absolute; inset: 0; width: 100%; height: 100%; background: linear-gradient(0deg, #0009, transparent 55%), url("https://images.unsplash.com/photo-1519741497674-611481863552?auto=format&fit=crop&w=600&q=85") center/cover; }
+.photo-invite.invite { justify-content: flex-end; color: white; }
+.photo-invite .names, .photo-invite .date { position: relative; z-index: 1; text-shadow: 0 1px 3px #0008; }
+.thumb .photo-invite .names, .thumb .photo-invite .date { bottom: 40px; }
 .photo-invite .names { margin: 14px 0 5px !important; }
 .ribbon { background: #eee9e3; }
 .ribbon .invite { background: #f7f2ec; color: #756050; }
