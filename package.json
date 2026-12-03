@@ -1,0 +1,7 @@
+{
+  "name": "onletter",
+  "private": true,
+  "devDependencies": {
+    "prettier": "3.7.4"
+  }
+}

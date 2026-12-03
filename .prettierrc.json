@@ -5,6 +5,13 @@
   "endOfLine": "lf",
   "overrides": [
     {
+      "files": "**/*.css",
+      "options": {
+        "plugins": ["./tools/prettier-css.cjs"],
+        "parser": "onletter-css"
+      }
+    },
+    {
       "files": "**/*.html",
       "options": {
         "bracketSameLine": true,

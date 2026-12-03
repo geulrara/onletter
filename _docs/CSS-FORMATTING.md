@@ -21,7 +21,8 @@
 #toast { position: fixed; inset: auto 16px 16px; }
 
 /* 공통 버튼 포커스 */
-.primary:focus-visible, .outline:focus-visible {
+.primary:focus-visible,
+.outline:focus-visible {
   outline: 2px solid currentColor;
   outline-offset: 2px;
 }
