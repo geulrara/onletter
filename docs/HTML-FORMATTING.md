@@ -10,14 +10,20 @@
 - 닫는 태그는 </div>처럼 한 줄로 써줘. 시작 태그의 속성이 여러 줄이면 마지막 속성 뒤에 >를 붙여줘.
 - 줄 길이는 120자를 기준으로 하고 줄 끝은 LF로 통일해줘.
 - 기존 태그 구조, 속성 값, 문구, 링크를 유지해줘. 텍스트와 인라인 요소 사이의 공백은 화면에 표시되는 결과에 영향을 줄 수 있으니 보존해줘.
+- 여러 줄로 나눈 속성은 한 줄에 하나씩 배치하고, 레이아웃이나 ARIA 참조에 쓰이는 id와 class는 유지해줘.
+- 같은 요소 안에서 중복 class 이름은 한 번만 쓰고, 반복되는 스타일은 CSS로, 공통 동작은 외부 JS로 관리해줘.
+- 빈 줄은 큰 구성 단위를 설명하는 주석 앞에만 넣고, 주석은 구조만으로 목적이 드러나지 않을 때 사용해줘.
+- pre, textarea, 그리고 공백 보존 스타일이 적용된 영역의 텍스트와 줄바꿈을 유지해줘.
 - 루트의 .prettierrc.json에 HTML 규칙을 추가해줘. VS Code에서 HTML 저장 시 Prettier가 실행되도록 .vscode/settings.json에 HTML 전용 설정을 추가하고, 확장 추천에 esbenp.prettier-vscode를 포함해줘. 기존 설정 파일이 있으면 필요한 항목만 병합해줘.
 - 설정 적용 후 HTML 파일을 정렬하고, 태그 구조와 내용 및 인라인 공백이 유지되는지 확인해줘.
 ```
 
 ## 설정 파일 재사용
 
-다른 프로젝트의 루트에 [Prettier 설정](.prettierrc.json), [VS Code 저장 설정](.vscode/settings.json), [확장 추천](.vscode/extensions.json)을 같은 경로로 복사합니다. 기존 설정이 있으면 HTML 규칙과 확장 추천 항목을 병합합니다.
+다른 프로젝트의 루트에 [Prettier 설정](../.prettierrc.json), [VS Code 저장 설정](../.vscode/settings.json), [확장 추천](../.vscode/extensions.json)을 같은 경로로 복사합니다. 기존 설정이 있으면 HTML 규칙과 확장 추천 항목을 병합합니다.
 
 VS Code에서 프로젝트 폴더를 열고 Prettier 확장이 활성화되어 있으면 `.html` 파일을 저장할 때 정렬이 적용됩니다. 터미널에서 검사하려면 프로젝트 루트에서 `npx prettier --check "**/*.html"`을 실행합니다.
 
 Prettier는 120자를 줄바꿈 기준으로 사용합니다. 인라인 요소 사이의 공백을 보존해야 하는 마크업에서는 태그가 기준과 다르게 줄바꿈될 수 있습니다.
+
+함께 참고할 문서 · [CSS 정렬 규칙](CSS-FORMATTING.md) · [JavaScript 정렬 규칙](JS-FORMATTING.md)
