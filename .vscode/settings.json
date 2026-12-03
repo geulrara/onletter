@@ -1,5 +1,5 @@
 {
-  "[html]": {
+  "[html][css][javascript]": {
     "editor.defaultFormatter": "esbenp.prettier-vscode",
     "editor.formatOnSave": true
   }

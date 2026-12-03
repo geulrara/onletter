@@ -1,14 +1,22 @@
 {
+  "tabWidth": 2,
+  "useTabs": false,
+  "printWidth": 120,
+  "endOfLine": "lf",
   "overrides": [
     {
       "files": "**/*.html",
       "options": {
-        "tabWidth": 2,
-        "useTabs": false,
-        "printWidth": 120,
         "bracketSameLine": true,
-        "htmlWhitespaceSensitivity": "css",
-        "endOfLine": "lf"
+        "htmlWhitespaceSensitivity": "css"
+      }
+    },
+    {
+      "files": "**/*.js",
+      "options": {
+        "semi": true,
+        "singleQuote": false,
+        "trailingComma": "all"
       }
     }
   ]
