@@ -25,7 +25,7 @@
 
 ## 개발 문서
 
-- [Prettier 설정](_docs/PRETTIER-SETUP.md)
-- [HTML 정렬 규칙](_docs/HTML-FORMATTING.md)
-- [CSS 정렬 규칙](_docs/CSS-FORMATTING.md)
-- [JavaScript 정렬 규칙](_docs/JS-FORMATTING.md)
+- [Prettier 설정](docs/PRETTIER-SETUP.md)
+- [HTML 정렬 규칙](docs/HTML-FORMATTING.md)
+- [CSS 정렬 규칙](docs/CSS-FORMATTING.md)
+- [JavaScript 정렬 규칙](docs/JS-FORMATTING.md)
