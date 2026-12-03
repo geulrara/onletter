@@ -1,49 +1,4 @@
-const themes = [
-  {
-    id: 0,
-    name: "그리너리 레터",
-    en: "Greenery Letter",
-    cat: "wedding",
-    tag: "BEST",
-    style: "",
-    title: "Our beginning",
-    flower: "❧",
-    price: 29000,
-  },
-  {
-    id: 1,
-    name: "에버 애프터",
-    en: "Ever After",
-    cat: "wedding",
-    tag: "NEW",
-    style: "photo-invite",
-    title: "Ever after",
-    flower: "",
-    price: 29000,
-  },
-  {
-    id: 2,
-    name: "디어 모먼트",
-    en: "Dear Moment",
-    cat: "baby",
-    tag: "",
-    style: "ribbon",
-    title: "Dear, little one",
-    flower: "✿",
-    price: 24000,
-  },
-  {
-    id: 3,
-    name: "미드나잇 가든",
-    en: "Midnight Garden",
-    cat: "party",
-    tag: "",
-    style: "night",
-    title: "A night to remember",
-    flower: "✧",
-    price: 24000,
-  },
-];
+const themes = new Map();
 let current = 0,
   filter = "all",
   editId = null;
@@ -68,7 +23,7 @@ function art(t, d) {
   return `<div class="invite ${t.style}">${t.id === 1 ? '<div class="cover"></div>' : `<div class="over">YOU ARE INVITED</div><div class="flower">${t.flower}</div><div class="script">${t.title}</div>`}<div class="names">${esc(d?.names || "아름 그리고 다운")}</div><div class="date">${esc(d?.date || "2027. 05. 22. SAT 12:00")}<br>${esc(d?.venue || "소중한 당신을 초대합니다")}</div></div>`;
 }
 function render() {
-  const list = themes.filter(
+  const list = Array.from(themes.values()).filter(
     (t) =>
       filter === "all" ||
       (filter === "saved" ? favorites.includes(t.id) : t.cat === filter),
@@ -89,29 +44,19 @@ function favorite(id) {
   localStorage.setItem("onletter-favorites", JSON.stringify(favorites));
   render();
 }
-document.querySelectorAll("[data-filter]").forEach(
-  (b) =>
-    (b.onclick = () => {
-      filter = b.dataset.filter;
-      document
-        .querySelectorAll(".tab")
-        .forEach((x) => x.classList.toggle("active", x === b));
-      render();
-    }),
-);
 function show(title, html) {
   document.getElementById("mtitle").textContent = title;
   document.getElementById("mbody").innerHTML = html;
   if (!modal.open) modal.showModal();
 }
 function layout(html) {
-  return `<div class="workflow"><div class="preview-panel">${art(themes[current])}</div><div>${html}</div></div>`;
+  return `<div class="workflow"><div class="preview-panel">${art(themes.get(current))}</div><div>${html}</div></div>`;
 }
 function checkout() {
   show(
     "결제하기",
     layout(
-      `<div class="flow-label">미리보기 완료 · 결제</div><h3>초대장 제작을 시작할까요?</h3><div class="summary">${themes[current].name}<b>${money(themes[current].price)}</b><br>결제 방식 <b>데모 결제</b></div><p class="notice">현재 체험 버전입니다. 실제 결제가 진행되지 않으며 카드나 계좌 정보를 수집하지 않습니다.</p><label class="checks"><input type="checkbox" id="payagree"> 체험 결제임을 확인하고 진행합니다.</label><button class="primary wide" id="demo-payment">${money(themes[current].price)} 데모 결제</button>`,
+      `<div class="flow-label">미리보기 완료 · 결제</div><h3>초대장 제작을 시작할까요?</h3><div class="summary">${themes.get(current).name}<b>${money(themes.get(current).price)}</b><br>결제 방식 <b>데모 결제</b></div><p class="notice">현재 체험 버전입니다. 실제 결제가 진행되지 않으며 카드나 계좌 정보를 수집하지 않습니다.</p><label class="checks"><input type="checkbox" id="payagree"> 체험 결제임을 확인하고 진행합니다.</label><button class="primary wide" id="demo-payment">${money(themes.get(current).price)} 데모 결제</button>`,
     ),
   );
   document.getElementById("demo-payment").onclick = () => {
@@ -125,7 +70,7 @@ function checkout() {
 function editor(d = {}) {
   show(
     "초대장 정보 입력",
-    `<div class="flow-label">${editId ? "초대장 수정" : "데모 결제 완료"} · ${themes[current].name}</div><form id="editor"><div class="fields"><label class="field">주인공 이름 *<input name="names" required maxlength="60" value="${esc(d.names || "")}" placeholder="예: 아름 그리고 다운"></label><label class="field">초대장 제목 *<input name="title" required maxlength="80" value="${esc(d.title || "")}" placeholder="예: 저희 결혼합니다"></label><label class="field">행사 날짜와 시간 *<input name="date" type="datetime-local" required value="${esc(d.date || "")}"></label><label class="field">행사 장소 *<input name="venue" required maxlength="100" value="${esc(d.venue || "")}" placeholder="예: 그랜드 하우스 가든홀"></label></div><label class="field">상세 주소<input name="address" maxlength="180" value="${esc(d.address || "")}" placeholder="찾아오실 주소를 입력해주세요"></label><label class="field">초대의 말 *<textarea name="message" required maxlength="1500" rows="4" placeholder="함께해 주시면 더없이 행복하겠습니다.">${esc(d.message || "")}</textarea></label><label class="checks"><input type="checkbox" required> 초대장 링크를 가진 사람이 입력한 내용을 볼 수 있음을 확인했습니다.</label><p class="notice">공유에 필요한 정보만 입력해주세요. 주민등록번호, 계좌번호 등 민감한 정보는 입력하지 마세요. 체험 링크는 내용을 주소에 담으며, 개인정보를 서버에 저장하지 않습니다.</p><button class="primary wide" type="submit">초대장 완성하고 링크 발급</button></form>`,
+    `<div class="flow-label">${editId ? "초대장 수정" : "데모 결제 완료"} · ${themes.get(current).name}</div><form id="editor"><div class="fields"><label class="field">주인공 이름 *<input name="names" required maxlength="60" value="${esc(d.names || "")}" placeholder="예: 아름 그리고 다운"></label><label class="field">초대장 제목 *<input name="title" required maxlength="80" value="${esc(d.title || "")}" placeholder="예: 저희 결혼합니다"></label><label class="field">행사 날짜와 시간 *<input name="date" type="datetime-local" required value="${esc(d.date || "")}"></label><label class="field">행사 장소 *<input name="venue" required maxlength="100" value="${esc(d.venue || "")}" placeholder="예: 그랜드 하우스 가든홀"></label></div><label class="field">상세 주소<input name="address" maxlength="180" value="${esc(d.address || "")}" placeholder="찾아오실 주소를 입력해주세요"></label><label class="field">초대의 말 *<textarea name="message" required maxlength="1500" rows="4" placeholder="함께해 주시면 더없이 행복하겠습니다.">${esc(d.message || "")}</textarea></label><label class="checks"><input type="checkbox" required> 초대장 링크를 가진 사람이 입력한 내용을 볼 수 있음을 확인했습니다.</label><p class="notice">공유에 필요한 정보만 입력해주세요. 주민등록번호, 계좌번호 등 민감한 정보는 입력하지 마세요. 체험 링크는 내용을 주소에 담으며, 개인정보를 서버에 저장하지 않습니다.</p><button class="primary wide" type="submit">초대장 완성하고 링크 발급</button></form>`,
   );
   document.getElementById("editor").onsubmit = (e) => {
     e.preventDefault();
@@ -203,10 +148,10 @@ function guest() {
     const d = JSON.parse(
       decodeURIComponent(escape(atob(location.hash.slice(8)))),
     );
-    if (!themes[d.theme] || !d.names || !d.title) throw Error();
+    if (!themes.get(d.theme) || !d.names || !d.title) throw Error();
     document.title = d.names + "님의 초대장";
     document.getElementById("app").innerHTML =
-      `<article class="guest${d.theme === 3 ? " guest-night" : ""}"><div class="eyebrow">YOU ARE INVITED</div><div class="flower">${themes[d.theme].flower || "♡"}</div><h1>${esc(d.title)}</h1><h2>${esc(d.names)}</h2><p>${esc(d.date.replace("T", " "))}<br>${esc(d.venue)}</p><section><p>${esc(d.message)}</p></section><section><h3>오시는 길</h3><p>${esc(d.venue)}<br>${esc(d.address)}</p>${d.address ? `<a class="outline" target="_blank" rel="noopener" href="https://map.naver.com/p/search/${encodeURIComponent(d.address)}">지도에서 보기</a>` : ""}</section><p class="notice">온레터 · 체험 초대장</p></article>`;
+      `<article class="guest${d.theme === 3 ? " guest-night" : ""}"><div class="eyebrow">YOU ARE INVITED</div><div class="flower">${themes.get(d.theme).flower || "♡"}</div><h1>${esc(d.title)}</h1><h2>${esc(d.names)}</h2><p>${esc(d.date.replace("T", " "))}<br>${esc(d.venue)}</p><section><p>${esc(d.message)}</p></section><section><h3>오시는 길</h3><p>${esc(d.venue)}<br>${esc(d.address)}</p>${d.address ? `<a class="outline" target="_blank" rel="noopener" href="https://map.naver.com/p/search/${encodeURIComponent(d.address)}">지도에서 보기</a>` : ""}</section><p class="notice">온레터 · 체험 초대장</p></article>`;
   } catch {
     toast("초대장 링크가 올바르지 않습니다.");
   }
@@ -249,7 +194,7 @@ function preview(id) {
     values: [...defaultPreviewNames],
     guestbook: [],
   };
-  const theme = themes[id];
+  const theme = themes.get(id);
   show(
     "테마 미리보기",
     `
@@ -340,7 +285,7 @@ function renderPreviewContent() {
   switch (invitationPreview.page) {
     case 0:
       page.innerHTML = `<div class="eyebrow">YOU ARE INVITED</div>
-        <div class="flower" aria-hidden="true">${themes[current].flower || "♡"}</div>
+        <div class="flower" aria-hidden="true">${themes.get(current).flower || "♡"}</div>
         <h3>${title}</h3><p class="sample-names">${names.join(" 그리고 ")}</p>
         <p>소중한 분들을 모시고 특별한 날을 함께하고 싶습니다.<br>함께해 주시면 더없이 행복하겠습니다.</p>
         <p>2027년 5월 22일 토요일 낮 12시</p>`;
@@ -458,34 +403,62 @@ function animatePreviewSlide(element, direction, distance) {
   });
 }
 
-document.getElementById("my-invites").onclick = myInvites;
-document.getElementById("browse-themes").onclick = () =>
-  document.getElementById("themes").scrollIntoView({ behavior: "smooth" });
-document.getElementById("close-modal").onclick = () => modal.close();
-document.getElementById("cards").addEventListener("click", (event) => {
-  const heart = event.target.closest("[data-favorite-theme]");
-  if (heart) {
-    favorite(Number(heart.dataset.favoriteTheme));
+async function initializeThemes() {
+  const url = new URL("themes.json", document.currentScript.src);
+  const cards = document.getElementById("cards");
+  try {
+    const response = await fetch(url);
+    if (!response.ok) throw new Error(`Theme request failed: ${response.status}`);
+    const data = await response.json();
+    if (!Array.isArray(data) || !data.length) throw new Error("No themes were loaded");
+    for (const theme of data) themes.set(theme.id, theme);
+  } catch (error) {
+    console.error(error);
+    cards.innerHTML = '<p role="alert">??? ???? ?????. ???? ????? ???.</p>';
     return;
   }
-  const trigger = event.target.closest("[data-preview-theme]");
-  if (trigger) preview(Number(trigger.dataset.previewTheme));
-});
-document.getElementById("cards").addEventListener("keydown", (event) => {
-  if (event.key === "Enter" && event.target.matches(".thumb")) {
-    preview(Number(event.target.dataset.previewTheme));
-  }
-});
-document.getElementById("mbody").addEventListener("click", (event) => {
-  const button = event.target.closest("[data-saved-id]");
-  if (button) openSaved(button.dataset.savedId, button.hasAttribute("data-edit"));
-});
 
-render();
-guest();
-window.addEventListener("hashchange", () => {
-  if (location.hash.startsWith("#invite=")) guest();
-});
-modal.addEventListener("click", (e) => {
-  if (e.target === modal) modal.close();
-});
+  document.querySelectorAll("[data-filter]").forEach(
+    (b) =>
+      (b.onclick = () => {
+        filter = b.dataset.filter;
+        document
+          .querySelectorAll(".tab")
+          .forEach((x) => x.classList.toggle("active", x === b));
+        render();
+      }),
+  );
+  document.getElementById("my-invites").onclick = myInvites;
+  document.getElementById("browse-themes").onclick = () =>
+    document.getElementById("themes").scrollIntoView({ behavior: "smooth" });
+  document.getElementById("close-modal").onclick = () => modal.close();
+  document.getElementById("cards").addEventListener("click", (event) => {
+    const heart = event.target.closest("[data-favorite-theme]");
+    if (heart) {
+      favorite(Number(heart.dataset.favoriteTheme));
+      return;
+    }
+    const trigger = event.target.closest("[data-preview-theme]");
+    if (trigger) preview(Number(trigger.dataset.previewTheme));
+  });
+  document.getElementById("cards").addEventListener("keydown", (event) => {
+    if (event.key === "Enter" && event.target.matches(".thumb")) {
+      preview(Number(event.target.dataset.previewTheme));
+    }
+  });
+  document.getElementById("mbody").addEventListener("click", (event) => {
+    const button = event.target.closest("[data-saved-id]");
+    if (button) openSaved(button.dataset.savedId, button.hasAttribute("data-edit"));
+  });
+
+  render();
+  guest();
+  window.addEventListener("hashchange", () => {
+    if (location.hash.startsWith("#invite=")) guest();
+  });
+  modal.addEventListener("click", (e) => {
+    if (e.target === modal) modal.close();
+  });
+}
+
+initializeThemes();
