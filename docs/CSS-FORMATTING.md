@@ -26,10 +26,10 @@ body { margin: 0; }
 
 /* 공통 버튼 포커스 */
 .primary:focus-visible, .outline:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }
-.card-body {
-  padding: 16px;
-  padding-inline: 24px;
-}
+
+/* 네비게이션 */
+nav { display: flex; gap: 38px; font-size: 14px; }
+nav a:hover { color: #7b925b; }
 ```
 
 사용자 정의 속성, 문자열의 줄 연속, 주석을 포함한 값은 의미를 보존하기 위해 한 줄로 접지 않습니다.

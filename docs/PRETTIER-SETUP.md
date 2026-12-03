@@ -10,7 +10,9 @@
 
 CSS 한 줄 정렬을 재사용하려면 [CSS 플러그인](../tools/prettier-css.cjs)도 같은 경로에 두고, [패키지 설정](../package.json)의 Prettier 개발 의존성을 추가합니다. 온레터를 새로 받았을 때는 프로젝트 루트에서 `npm ci`로 해당 버전을 설치합니다.
 
-VS Code에서 프로젝트 폴더를 열고 Prettier 확장이 활성화되어 있으면 HTML, CSS, JavaScript 파일을 저장할 때 정렬이 적용됩니다. 터미널에서 검사하려면 프로젝트 루트에서 다음 명령을 실행합니다.
+VS Code에서 프로젝트 폴더를 열고 Prettier 확장이 활성화되어 있으면 HTML, CSS, JavaScript 파일을 저장할 때 정렬이 적용됩니다. 각 언어의 기본 포매터는 작업 영역에서 개별 지정합니다. CSS는 파일 전체를 정렬해 사용자 설정에 다른 CSS 포매터가 있어도 이 프로젝트의 한 줄 규칙을 적용합니다.
+
+터미널에서 정렬을 검사하려면 프로젝트 루트에서 다음 명령을 실행합니다.
 
 ```sh
 npx prettier --check "**/*.{html,css,js}"
