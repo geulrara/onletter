@@ -205,8 +205,8 @@ dialog::backdrop { background: #1b2e2680; backdrop-filter: blur(4px); }
 .preview-guestbook label { display: block; text-align: left; margin: 9px 0; }
 .preview-guestbook input, .preview-guestbook textarea { width: 100%; display: block; margin-top: 3px; padding: 7px 9px; border: 1px solid var(--card-border); border-radius: 5px; background: var(--card-bg); color: var(--card-ink); }
 .preview-guestbook textarea { resize: vertical; }
-@media (max-width: 799px) {
-  .preview-workspace { grid-template-columns: 1fr; gap: 15px; }
+@media (width < 800px) {
+  .preview-workspace { grid-template-columns: minmax(0, 1fr); gap: 15px; }
   .preview-settings { display: contents; }
   .preview-intro { grid-row: 1; }
   .preview-stage { grid-row: 2; margin-inline: 0; }
@@ -219,17 +219,13 @@ dialog::backdrop { background: #1b2e2680; backdrop-filter: blur(4px); }
   .preview-lightbox { padding: 16px; }
   .preview-lightbox-image { max-width: calc(100vw - 32px); max-height: calc(100vh - 32px); }
 }
-@media (max-width: 479px) {
-  .preview-device { width: 100%; }
-  .preview-page { border-radius: 0; border-left: 0; border-right: 0; }
-}
-@media (max-width: 480px) {
+@media (width < 480px) {
   .preview-stage { margin-inline: -16px; }
+  .preview-page { border-radius: 0; border-left: 0; border-right: 0; }
   .preview-controls { width: calc(100% - 32px); margin-inline: 16px; }
 }
-@media (min-width: 480px) and (max-width: 799px) {
-  .fields { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .preview-index { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+@media (480px <= width < 800px) {
+  .preview-intro .fields, .preview-index { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 
 /* 이용 안내와 초대장 공유 */
