@@ -9,6 +9,19 @@
 3. **초대장 만들기** — ‘이 테마로 만들기’를 누르고 데모 결제를 진행하세요. 이름, 행사 제목, 날짜와 시간, 장소, 초대의 말을 입력하면 체험 초대장 링크가 발급됩니다.
 4. **링크 공유하기** — 완성 화면에서 링크를 복사해 초대할 분에게 보내세요. 내용을 수정하려면 같은 브라우저에서 ‘내 초대장’을 열고, 수정 후 새로 발급된 링크를 공유해 주세요.
 
+## 화면 너비별 테마 카드 배치
+
+테마 목록은 화면이 넓어질수록 한 행에 더 많은 카드를 표시합니다.
+
+| 브라우저 화면 너비 | 한 행의 카드 수 |
+| --- | ---: |
+| 600px 미만 | 1개 |
+| 600px 이상, 800px 미만 | 2개 |
+| 800px 이상, 1024px 미만 | 3개 |
+| 1024px 이상 | 4개 |
+
+테마 카드와 미리보기 슬라이드는 모두 가로 9:세로 16 비율입니다. 배치 기준은 [style.css](assets/css/style.css)에 정의되어 있습니다.
+
 ## 결제 안내
 
 현재 온레터는 체험 버전입니다. 테마에 표시된 금액은 체험용이며, 데모 결제에서 실제 금액이 청구되지 않습니다. 카드나 계좌 정보 입력 없이 초대장 제작과 링크 발급을 체험할 수 있습니다.
@@ -22,6 +35,43 @@
 온레터 이용 중 궁금한 점이나 불편한 점은 아래 이메일로 알려주세요.
 
 [geulrara@kakao.com](https://mail.google.com/mail/?view=cm&fs=1&to=geulrara%40kakao.com)
+
+## 파일 구조
+
+```text
+.
+├── index.html
+├── README.md
+├── assets/
+│   ├── css/
+│   │   └── style.css
+│   ├── img/
+│   │   ├── logo.svg
+│   │   └── logo_symbol.png
+│   └── js/
+│       ├── slides.js
+│       └── themes.json
+├── docs/
+│   ├── CSS-FORMATTING.md
+│   ├── HTML-FORMATTING.md
+│   ├── JS-FORMATTING.md
+│   └── PRETTIER-SETUP.md
+├── tools/
+│   └── prettier-css.cjs
+├── .vscode/
+│   ├── extensions.json
+│   └── settings.json
+├── .gitignore
+├── .nojekyll
+├── .prettierrc.json
+├── package.json
+└── package-lock.json
+```
+
+- [index.html](index.html)은 온레터의 메인 페이지입니다. 로고, 파비콘, 스타일과 스크립트는 `assets/`에서 불러옵니다.
+- [slides.js](assets/js/slides.js)는 같은 폴더의 [themes.json](assets/js/themes.json)을 읽어 테마 목록을 표시하고 미리보기와 초대장 제작 흐름을 처리합니다.
+- `docs/`에는 정렬 규칙과 설정 안내를, `tools/`에는 CSS 정렬용 Prettier 플러그인을 둡니다.
+- `.prettierrc.json`과 `.vscode/`는 저장 시 정렬을 설정합니다. 설치된 개발 도구 버전은 `package-lock.json`에 기록됩니다.
 
 ## 개발 문서
 
