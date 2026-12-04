@@ -87,12 +87,9 @@ function editor(d = {}) {
   };
 }
 function link(d) {
-  return (
-    location.origin +
-    location.pathname +
-    "#invite=" +
-    btoa(unescape(encodeURIComponent(JSON.stringify(d))))
-  );
+  const url = new URL(document.getElementById("theme-preview") ? "./index.html" : location.pathname, location.href);
+  url.hash = "invite=" + btoa(unescape(encodeURIComponent(JSON.stringify(d))));
+  return url.href;
 }
 function complete(d) {
   const url = link(d);
@@ -195,13 +192,14 @@ function preview(id) {
     guestbook: [],
   };
   const theme = themes.get(id);
-  show(
-    "테마 미리보기",
-    `
+  document.title = `${theme.name} 미리보기 — 온레터`;
+  document.getElementById("theme-preview").innerHTML = `
     <div class="preview-workspace">
       <div class="preview-stage">
-        <div class="preview-device" data-theme="${id}">
-          <article id="preview-page" class="preview-page" tabindex="0" aria-label="초대장 미리보기"></article>
+        <div class="preview-frame">
+          <div class="preview-device" data-theme="${id}">
+            <article id="preview-page" class="preview-page" tabindex="0" aria-label="초대장 미리보기"></article>
+          </div>
         </div>
         <div class="preview-controls" aria-label="초대장 페이지 이동">
           <button class="outline" id="preview-prev" type="button">이전</button>
@@ -225,8 +223,7 @@ function preview(id) {
           <button class="primary wide" type="button" id="preview-checkout">이 테마로 만들기 · ${money(theme.price)}</button>
         </div>
       </div>
-    </div>`,
-  );
+    </div>`;
   document.querySelectorAll("[data-preview-page]").forEach((button) => {
     button.onclick = () =>
       changePreviewPage(Number(button.dataset.previewPage));
@@ -406,6 +403,7 @@ function animatePreviewSlide(element, direction, distance) {
 async function initializeThemes() {
   const url = new URL("themes.json", document.currentScript.src);
   const cards = document.getElementById("cards");
+  const previewMount = document.getElementById("theme-preview");
   try {
     const response = await fetch(url);
     if (!response.ok) throw new Error(`Theme request failed: ${response.status}`);
@@ -414,7 +412,21 @@ async function initializeThemes() {
     for (const theme of data) themes.set(theme.id, theme);
   } catch (error) {
     console.error(error);
-    cards.innerHTML = '<p role="alert">??? ???? ?????. ???? ????? ???.</p>';
+    (previewMount || cards).innerHTML = '<p role="alert">테마를 불러오지 못했습니다. 페이지를 새로고침해 주세요.</p>';
+    return;
+  }
+
+  document.getElementById("close-modal").onclick = () => modal.close();
+  modal.addEventListener("click", (event) => {
+    if (event.target === modal) modal.close();
+  });
+  if (previewMount) {
+    const themeId = new URLSearchParams(location.search).get("theme");
+    if (!/^\d+$/.test(themeId) || !themes.has(Number(themeId))) {
+      previewMount.innerHTML = '<p role="alert">테마를 찾을 수 없습니다. 테마 목록에서 다시 선택해 주세요.</p>';
+      return;
+    }
+    preview(Number(themeId));
     return;
   }
 
@@ -431,19 +443,18 @@ async function initializeThemes() {
   document.getElementById("my-invites").onclick = myInvites;
   document.getElementById("browse-themes").onclick = () =>
     document.getElementById("themes").scrollIntoView({ behavior: "smooth" });
-  document.getElementById("close-modal").onclick = () => modal.close();
-  document.getElementById("cards").addEventListener("click", (event) => {
+  cards.addEventListener("click", (event) => {
     const heart = event.target.closest("[data-favorite-theme]");
     if (heart) {
       favorite(Number(heart.dataset.favoriteTheme));
       return;
     }
     const trigger = event.target.closest("[data-preview-theme]");
-    if (trigger) preview(Number(trigger.dataset.previewTheme));
+    if (trigger) location.assign(`./preview.html?theme=${trigger.dataset.previewTheme}`);
   });
-  document.getElementById("cards").addEventListener("keydown", (event) => {
+  cards.addEventListener("keydown", (event) => {
     if (event.key === "Enter" && event.target.matches(".thumb")) {
-      preview(Number(event.target.dataset.previewTheme));
+      location.assign(`./preview.html?theme=${event.target.dataset.previewTheme}`);
     }
   });
   document.getElementById("mbody").addEventListener("click", (event) => {
@@ -455,9 +466,6 @@ async function initializeThemes() {
   guest();
   window.addEventListener("hashchange", () => {
     if (location.hash.startsWith("#invite=")) guest();
-  });
-  modal.addEventListener("click", (e) => {
-    if (e.target === modal) modal.close();
   });
 }
 

@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="ko">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>테마 미리보기 — 온레터</title>
+    <link rel="icon" type="image/png" href="./assets/img/logo_symbol.png" />
+    <link rel="stylesheet" href="./assets/css/style.css" />
+  </head>
+  <body>
+    <main class="theme-preview" aria-labelledby="preview-title">
+      <a href="./index.html#themes">← 테마 목록</a>
+      <h1 id="preview-title">테마 미리보기</h1>
+      <div id="theme-preview">
+        <p role="status">테마를 불러오는 중입니다.</p>
+      </div>
+    </main>
+    <dialog id="modal" aria-labelledby="mtitle">
+      <div class="modal-head">
+        <h2 id="mtitle"></h2>
+        <button class="close" aria-label="닫기" id="close-modal">×</button>
+      </div>
+      <div class="modal-body" id="mbody"></div>
+    </dialog>
+    <div id="toast" class="toast hidden" role="status"></div>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/gsap.min.js"></script>
+    <script src="./assets/js/slides.js"></script>
+  </body>
+</html>
