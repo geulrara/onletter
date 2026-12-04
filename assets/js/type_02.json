@@ -1,0 +1,11 @@
+{
+  "id": 1,
+  "style": "photo-invite",
+  "title": "Ever after",
+  "flower": "",
+  "cover": {
+    "image": "https://images.unsplash.com/photo-1520854221256-17451cc331bf?auto=format&fit=crop&w=600&q=80",
+    "date": "2027. 05. 22. SAT 12:00",
+    "venue": "소중한 당신을 초대합니다"
+  }
+}

@@ -1,0 +1,4 @@
+.preview-device[data-theme="0"] { --card-bg: #fdfcf4; --card-ink: #344b37; --card-accent: #526b45; --card-border: #d9dfcb; --card-soft: #e9eedf; }
+.theme-type-01 { background: #fffef8; color: #344b37; }
+.theme-type-01 .flower { color: #a8b388; }
+.theme-type-01 .script { color: #7a895f; }

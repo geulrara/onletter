@@ -1,11 +1,15 @@
 const themes = new Map();
+const themeTemplates = new Map();
+const themeModules = window.OnletterThemeModules || {};
+const invitationStorageKey = "onletter-invites";
+const maximumTimerDelay = 2147483647;
 let current = 0,
   filter = "all",
   editId = null;
+let invitationCleanupTimer = null;
+let guestExpiryTimer = null;
 const modal = document.getElementById("modal");
-let favorites = JSON.parse(
-  localStorage.getItem("onletter-favorites") || "[]",
-);
+let favorites = JSON.parse(localStorage.getItem("onletter-favorites") || "[]");
 const esc = (s) =>
   String(s ?? "").replace(
     /[&<>"']/g,
@@ -19,14 +23,117 @@ const esc = (s) =>
       })[c],
   );
 const money = (n) => "₩" + n.toLocaleString("ko-KR");
+function invitationExpiry(dateValue) {
+  const match = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(dateValue || ""));
+  if (!match) return null;
+  const year = Number(match[1]);
+  const month = Number(match[2]) - 1;
+  const day = Number(match[3]);
+  const eventDate = new Date(year, month, day);
+  if (eventDate.getFullYear() !== year || eventDate.getMonth() !== month || eventDate.getDate() !== day) return null;
+  return new Date(year, month, day + 1);
+}
+function invitationExpiresAt(invitation) {
+  if (typeof invitation?.expiresAt === "string") {
+    const storedExpiry = new Date(invitation.expiresAt);
+    if (Number.isFinite(storedExpiry.getTime())) return storedExpiry;
+  }
+  return invitationExpiry(invitation?.date);
+}
+function isInvitationExpired(invitation, now = Date.now()) {
+  const expiresAt = invitationExpiresAt(invitation);
+  return Boolean(expiresAt && expiresAt.getTime() <= now);
+}
+function cleanExpiredInvitations() {
+  if (invitationCleanupTimer !== null) window.clearTimeout(invitationCleanupTimer);
+  invitationCleanupTimer = null;
+  const stored = localStorage.getItem(invitationStorageKey);
+  if (!stored) return;
+
+  let invitations;
+  try {
+    invitations = JSON.parse(stored);
+    if (!Array.isArray(invitations)) throw new TypeError("Saved invitations must be an array.");
+  } catch (error) {
+    console.error("Could not read saved invitations for expiry cleanup.", error);
+    toast("저장된 초대장 데이터를 확인하지 못했습니다.");
+    return;
+  }
+
+  const now = Date.now();
+  const activeInvitations = invitations.filter((invitation) => !isInvitationExpired(invitation, now));
+  if (activeInvitations.length !== invitations.length) {
+    if (activeInvitations.length) localStorage.setItem(invitationStorageKey, JSON.stringify(activeInvitations));
+    else localStorage.removeItem(invitationStorageKey);
+  }
+
+  const nextExpiry = activeInvitations
+    .map(invitationExpiresAt)
+    .filter((expiry) => expiry && expiry.getTime() > now)
+    .sort((a, b) => a.getTime() - b.getTime())[0];
+  if (nextExpiry) {
+    const delay = Math.min(maximumTimerDelay, Math.max(0, nextExpiry.getTime() - now));
+    invitationCleanupTimer = window.setTimeout(cleanExpiredInvitations, delay);
+  }
+}
 function art(t, d) {
-  return `<div class="invite ${t.style}">${t.id === 1 ? '<div class="cover"></div>' : `<div class="over">YOU ARE INVITED</div><div class="flower">${t.flower}</div><div class="script">${t.title}</div>`}<div class="names">${esc(d?.names || "아름 그리고 다운")}</div><div class="date">${esc(d?.date || "2027. 05. 22. SAT 12:00")}<br>${esc(d?.venue || "소중한 당신을 초대합니다")}</div></div>`;
+  const template = themeTemplates.get(t.id);
+  if (!template) throw new Error(`Missing HTML template for theme ${t.id}`);
+  const markup = template
+    .replace(/\{\{title\}\}/g, esc(t.title))
+    .replace(/\{\{flower\}\}/g, esc(t.flower))
+    .replace(/\{\{names\}\}/g, esc(d?.names || "아름 그리고 다운"))
+    .replace(/\{\{date\}\}/g, esc(d?.date || "2027. 05. 22. SAT 12:00"))
+    .replace(/\{\{venue\}\}/g, esc(d?.venue || "소중한 당신을 초대합니다"));
+  const module = themeModules[t.id];
+  if (typeof module?.decorateArt === "function") return module.decorateArt(markup, t, esc);
+  return markup;
+}
+function renderStandardOpening({ theme, data, heading, names }) {
+  return `<div class="eyebrow">${esc(data.opening.eyebrow)}</div>
+    <div class="flower" aria-hidden="true">${esc(theme.flower || "♡")}</div>
+    <h3>${esc(heading)}</h3><p class="sample-names">${names.map(esc).join(" 그리고 ")}</p>
+    <p>${esc(data.opening.message).replace(/\r?\n/g, "<br>")}</p>
+    <p>${esc(data.opening.date)}</p>`;
+}
+function renderHeroThemes() {
+  const bestMount = document.getElementById("hero-best-theme");
+  const newMount = document.getElementById("hero-new-theme");
+  if (!bestMount || !newMount) return;
+
+  const tagged = (tag) => (theme) => String(theme.tag || "").trim().toUpperCase() === tag;
+  const bestTheme = Array.from(themes.values()).find(tagged("BEST"));
+  const newThemes = Array.from(themes.values())
+    .filter(tagged("NEW"))
+    .sort((a, b) => Number(b.id) - Number(a.id));
+
+  bestMount.innerHTML = bestTheme ? art(bestTheme) : "";
+  if (!newThemes.length) {
+    newMount.hidden = true;
+    return;
+  }
+
+  let activeIndex = 0;
+  const showTheme = (theme) => {
+    newMount.innerHTML = art(theme);
+    newMount.dataset.themeId = String(theme.id);
+  };
+  showTheme(newThemes[activeIndex]);
+
+  if (newThemes.length < 2 || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+  window.setInterval(() => {
+    if (document.hidden) return;
+    activeIndex = (activeIndex + 1) % newThemes.length;
+    newMount.classList.add("is-transitioning");
+    window.setTimeout(() => {
+      showTheme(newThemes[activeIndex]);
+      window.requestAnimationFrame(() => newMount.classList.remove("is-transitioning"));
+    }, 350);
+  }, 5000);
 }
 function render() {
   const list = Array.from(themes.values()).filter(
-    (t) =>
-      filter === "all" ||
-      (filter === "saved" ? favorites.includes(t.id) : t.cat === filter),
+    (t) => filter === "all" || (filter === "saved" ? favorites.includes(t.id) : t.cat === filter),
   );
   document.getElementById("cards").innerHTML = list.length
     ? list
@@ -38,9 +145,7 @@ function render() {
     : "<p>아직 찜한 테마가 없어요. 마음에 드는 테마의 하트를 눌러보세요.</p>";
 }
 function favorite(id) {
-  favorites = favorites.includes(id)
-    ? favorites.filter((x) => x !== id)
-    : [...favorites, id];
+  favorites = favorites.includes(id) ? favorites.filter((x) => x !== id) : [...favorites, id];
   localStorage.setItem("onletter-favorites", JSON.stringify(favorites));
   render();
 }
@@ -70,19 +175,24 @@ function checkout() {
 function editor(d = {}) {
   show(
     "초대장 정보 입력",
-    `<div class="flow-label">${editId ? "초대장 수정" : "데모 결제 완료"} · ${themes.get(current).name}</div><form id="editor"><div class="fields"><label class="field">주인공 이름 *<input name="names" required maxlength="60" value="${esc(d.names || "")}" placeholder="예: 아름 그리고 다운"></label><label class="field">초대장 제목 *<input name="title" required maxlength="80" value="${esc(d.title || "")}" placeholder="예: 저희 결혼합니다"></label><label class="field">행사 날짜와 시간 *<input name="date" type="datetime-local" required value="${esc(d.date || "")}"></label><label class="field">행사 장소 *<input name="venue" required maxlength="100" value="${esc(d.venue || "")}" placeholder="예: 그랜드 하우스 가든홀"></label></div><label class="field">상세 주소<input name="address" maxlength="180" value="${esc(d.address || "")}" placeholder="찾아오실 주소를 입력해주세요"></label><label class="field">초대의 말 *<textarea name="message" required maxlength="1500" rows="4" placeholder="함께해 주시면 더없이 행복하겠습니다.">${esc(d.message || "")}</textarea></label><label class="checks"><input type="checkbox" required> 초대장 링크를 가진 사람이 입력한 내용을 볼 수 있음을 확인했습니다.</label><p class="notice">공유에 필요한 정보만 입력해주세요. 주민등록번호, 계좌번호 등 민감한 정보는 입력하지 마세요. 체험 링크는 내용을 주소에 담으며, 개인정보를 서버에 저장하지 않습니다.</p><button class="primary wide" type="submit">초대장 완성하고 링크 발급</button></form>`,
+    `<div class="flow-label">${editId ? "초대장 수정" : "데모 결제 완료"} · ${themes.get(current).name}</div><form id="editor"><div class="fields"><label class="field">주인공 이름 *<input name="names" required maxlength="60" value="${esc(d.names || "")}" placeholder="예: 아름 그리고 다운"></label><label class="field">초대장 제목 *<input name="title" required maxlength="80" value="${esc(d.title || "")}" placeholder="예: 저희 결혼합니다"></label><label class="field">행사 날짜와 시간 *<input name="date" type="datetime-local" required value="${esc(d.date || "")}"></label><label class="field">행사 장소 *<input name="venue" required maxlength="100" value="${esc(d.venue || "")}" placeholder="예: 그랜드 하우스 가든홀"></label></div><label class="field">상세 주소<input name="address" maxlength="180" value="${esc(d.address || "")}" placeholder="찾아오실 주소를 입력해주세요"></label><label class="field">초대의 말 *<textarea name="message" required maxlength="1500" rows="4" placeholder="함께해 주시면 더없이 행복하겠습니다.">${esc(d.message || "")}</textarea></label><label class="checks"><input type="checkbox" required> 초대장 링크를 가진 사람이 입력한 내용을 볼 수 있음을 확인했습니다.</label><p class="notice">공유에 필요한 정보만 입력해주세요. 주민등록번호, 계좌번호 등 민감한 정보는 입력하지 마세요. 초대장 데이터는 행사 날짜 다음 날 00:00에 만료되며, 체험 링크 내용은 주소에 포함됩니다.</p><button class="primary wide" type="submit">초대장 완성하고 링크 발급</button></form>`,
   );
   document.getElementById("editor").onsubmit = (e) => {
     e.preventDefault();
     const d = Object.fromEntries(new FormData(e.target));
+    const expiresAt = invitationExpiry(d.date);
+    if (!expiresAt) {
+      toast("행사 날짜를 확인해 주세요.");
+      return;
+    }
     d.theme = current;
     d.id = editId || crypto.randomUUID();
-    let list = JSON.parse(
-      localStorage.getItem("onletter-invites") || "[]",
-    );
+    d.expiresAt = expiresAt.toISOString();
+    let list = JSON.parse(localStorage.getItem("onletter-invites") || "[]");
     list = list.filter((x) => x.id !== d.id);
     list.unshift(d);
-    localStorage.setItem("onletter-invites", JSON.stringify(list));
+    localStorage.setItem(invitationStorageKey, JSON.stringify(list));
+    cleanExpiredInvitations();
     complete(d);
   };
 }
@@ -92,10 +202,14 @@ function link(d) {
   return url.href;
 }
 function complete(d) {
+  if (!d.expiresAt) {
+    const expiresAt = invitationExpiry(d.date);
+    if (expiresAt) d.expiresAt = expiresAt.toISOString();
+  }
   const url = link(d);
   show(
     "초대장이 완성되었어요",
-    `<div class="invite-complete"><div class="flower">❧</div><h2>이제, 마음을 전할 시간.</h2><p class="desc">${esc(d.names)}님의 체험 초대장이 준비됐어요.</p><div class="linkbox">${esc(url.slice(0, 95))}…</div><div class="share-actions"><button class="primary" id="copy">링크 복사</button><a class="outline" href="${esc(url)}" target="_blank" rel="noopener">초대장 열기</a></div><p class="notice">링크를 받은 사람은 초대장을 열 수 있어요.<br>내 초대장에서 다시 열거나 수정할 수 있어요.</p></div>`,
+    `<div class="invite-complete"><div class="flower">❧</div><h2>이제, 마음을 전할 시간.</h2><p class="desc">${esc(d.names)}님의 체험 초대장이 준비됐어요.</p><div class="linkbox">${esc(url.slice(0, 95))}…</div><div class="share-actions"><button class="primary" id="copy">링크 복사</button><a class="outline" href="${esc(url)}" target="_blank" rel="noopener">초대장 열기</a></div><p class="notice">행사 날짜 다음 날 00:00 이후 초대장 링크가 만료됩니다.<br>내 초대장에서 만료 전까지 수정할 수 있어요.</p></div>`,
   );
   document.getElementById("copy").onclick = () =>
     navigator.clipboard
@@ -109,9 +223,8 @@ function complete(d) {
       });
 }
 function myInvites() {
-  const list = JSON.parse(
-    localStorage.getItem("onletter-invites") || "[]",
-  );
+  cleanExpiredInvitations();
+  const list = JSON.parse(localStorage.getItem(invitationStorageKey) || "[]");
   show(
     "내 초대장",
     list.length
@@ -125,9 +238,8 @@ function myInvites() {
   );
 }
 function openSaved(id, edit) {
-  const d = JSON.parse(
-    localStorage.getItem("onletter-invites") || "[]",
-  ).find((x) => x.id === id);
+  cleanExpiredInvitations();
+  const d = JSON.parse(localStorage.getItem(invitationStorageKey) || "[]").find((x) => x.id === id);
   if (!d) return;
   current = d.theme;
   editId = d.id;
@@ -139,47 +251,70 @@ function toast(s) {
   el.classList.remove("hidden");
   setTimeout(() => el.classList.add("hidden"), 2500);
 }
+function showExpiredInvitation() {
+  document.title = "초대장이 만료되었습니다 — 온레터";
+  document.getElementById("app").innerHTML =
+    '<article class="guest"><div class="eyebrow">ON LETTER</div><h1>초대장이 만료되었습니다</h1><p>행사 날짜 다음 날부터는 이 초대장을 볼 수 없습니다.</p><a class="outline" href="./index.html#themes">온레터 메인으로</a></article>';
+}
 function guest() {
+  if (guestExpiryTimer !== null) window.clearTimeout(guestExpiryTimer);
+  guestExpiryTimer = null;
   if (!location.hash.startsWith("#invite=")) return;
   try {
-    const d = JSON.parse(
-      decodeURIComponent(escape(atob(location.hash.slice(8)))),
-    );
+    const d = JSON.parse(decodeURIComponent(escape(atob(location.hash.slice(8)))));
     if (!themes.get(d.theme) || !d.names || !d.title) throw Error();
+    const expiresAt = invitationExpiresAt(d);
+    if (expiresAt && expiresAt.getTime() <= Date.now()) {
+      showExpiredInvitation();
+      return;
+    }
+    if (expiresAt) {
+      const delay = Math.min(maximumTimerDelay, Math.max(0, expiresAt.getTime() - Date.now()));
+      guestExpiryTimer = window.setTimeout(guest, delay);
+    }
     document.title = d.names + "님의 초대장";
     document.getElementById("app").innerHTML =
       `<article class="guest${d.theme === 3 ? " guest-night" : ""}"><div class="eyebrow">YOU ARE INVITED</div><div class="flower">${themes.get(d.theme).flower || "♡"}</div><h1>${esc(d.title)}</h1><h2>${esc(d.names)}</h2><p>${esc(d.date.replace("T", " "))}<br>${esc(d.venue)}</p><section><p>${esc(d.message)}</p></section><section><h3>오시는 길</h3><p>${esc(d.venue)}<br>${esc(d.address)}</p>${d.address ? `<a class="outline" target="_blank" rel="noopener" href="https://map.naver.com/p/search/${encodeURIComponent(d.address)}">지도에서 보기</a>` : ""}</section><p class="notice">온레터 · 체험 초대장</p></article>`;
-  } catch {
+  } catch (error) {
+    console.error("Could not display the invitation link.", error);
     toast("초대장 링크가 올바르지 않습니다.");
   }
 }
 
-const previewSections = [
-  "첫인사말",
-  "슬라이드 갤러리",
-  "연락처",
-  "위치",
-  "축의금",
-  "방명록 쓰기",
-];
+const previewSections = ["첫인사말", "갤러리", "연락처", "위치", "축의금", "방명록"];
+const maxPreviewPhotos = 8;
 const previewPhotos = [
   {
-    url: "https://images.unsplash.com/photo-1519741497674-611481863552?auto=format&fit=crop&w=720&q=85",
+    url: "https://images.unsplash.com/photo-1520854221256-17451cc331bf?q=80&w=2340&auto=format&fit=crop&ixlib=rb-4.1.0&ixid=NHwxMjA3fDA%3D",
     alt: "웨딩을 기념하는 두 사람",
   },
   {
-    url: "https://images.unsplash.com/photo-1634419206077-b0546074b254?auto=format&fit=crop&w=720&q=85",
+    url: "https://images.unsplash.com/photo-1519741497674-611481863552?auto=format&fit=crop&w=1200&q=85",
     alt: "웨딩 갤러리 두 번째 사진",
   },
-].slice(0, 7);
+  {
+    url: "https://images.unsplash.com/photo-1511285560929-80b456fea0bc?auto=format&fit=crop&w=1200&q=85",
+    alt: "웨딩을 축하하는 두 사람",
+  },
+  {
+    url: "https://images.unsplash.com/photo-1511795409834-ef04bbd61622?auto=format&fit=crop&w=1200&q=85",
+    alt: "웨딩 부케와 반지",
+  },
+  {
+    url: "https://images.unsplash.com/photo-1523438885200-e635ba2c371e?auto=format&fit=crop&w=1200&q=85",
+    alt: "웨딩 파티 장식",
+  },
+  {
+    url: "https://images.unsplash.com/photo-1464366400600-7168b8af9bc3?auto=format&fit=crop&w=1200&q=85",
+    alt: "웨딩 테이블 장식",
+  },
+];
 
 let invitationPreview;
 const defaultPreviewNames = ["아름", "다운"];
 
 function invitationPreviewNames() {
-  return invitationPreview.values.map(
-    (value, index) => value.trim() || defaultPreviewNames[index],
-  );
+  return invitationPreview.values.map((value, index) => value.trim() || defaultPreviewNames[index]);
 }
 
 function preview(id) {
@@ -188,6 +323,8 @@ function preview(id) {
   invitationPreview = {
     page: 0,
     photo: 0,
+    coverPhoto: null,
+    photos: previewPhotos.map((photo) => ({ ...photo })),
     values: [...defaultPreviewNames],
     guestbook: [],
   };
@@ -225,8 +362,7 @@ function preview(id) {
       </div>
     </div>`;
   document.querySelectorAll("[data-preview-page]").forEach((button) => {
-    button.onclick = () =>
-      changePreviewPage(Number(button.dataset.previewPage));
+    button.onclick = () => changePreviewPage(Number(button.dataset.previewPage));
   });
   document.getElementById("preview-checkout").onclick = checkout;
   defaultPreviewNames.forEach((_, index) => {
@@ -235,17 +371,13 @@ function preview(id) {
       if ([0, 2, 4].includes(invitationPreview.page)) renderPreviewContent();
     };
   });
-  document.getElementById("preview-prev").onclick = () =>
-    changePreviewPage(invitationPreview.page - 1);
-  document.getElementById("preview-next").onclick = () =>
-    changePreviewPage(invitationPreview.page + 1);
+  document.getElementById("preview-prev").onclick = () => changePreviewPage(invitationPreview.page - 1);
+  document.getElementById("preview-next").onclick = () => changePreviewPage(invitationPreview.page + 1);
   document.getElementById("preview-page").onkeydown = (event) => {
     if (event.target !== event.currentTarget) return;
     if (event.key === "ArrowLeft" || event.key === "ArrowRight") {
       event.preventDefault();
-      changePreviewPage(
-        invitationPreview.page + (event.key === "ArrowLeft" ? -1 : 1),
-      );
+      changePreviewPage(invitationPreview.page + (event.key === "ArrowLeft" ? -1 : 1));
     }
   };
   changePreviewPage(0);
@@ -262,41 +394,59 @@ function changePreviewPage(index) {
   document.getElementById("preview-count").textContent =
     `${index + 1} / ${previewSections.length} · ${previewSections[index]}`;
   document.querySelectorAll("[data-preview-page]").forEach((button) => {
-    if (Number(button.dataset.previewPage) === index)
-      button.setAttribute("aria-current", "step");
+    if (Number(button.dataset.previewPage) === index) button.setAttribute("aria-current", "step");
     else button.removeAttribute("aria-current");
   });
   renderPreviewContent();
   const page = document.getElementById("preview-page");
   page.scrollTop = 0;
-  animatePreviewSlide(page, direction, 10);
+  if (invitationPreview.page !== 1) animatePreviewSlide(page, direction, 10);
   if (previous === document.activeElement && previous.disabled) next.focus();
   if (next === document.activeElement && next.disabled) previous.focus();
 }
 
 function renderPreviewContent() {
   const page = document.getElementById("preview-page");
-  const names = invitationPreviewNames().map(esc);
+  const rawNames = invitationPreviewNames();
+  const names = rawNames.map(esc);
+  const theme = themes.get(current);
+  const module = themeModules[current];
   const title = previewSections[invitationPreview.page];
   const heading = `<div class="eyebrow">ON LETTER</div><h3>${title}</h3>`;
+  page.classList.toggle(
+    "preview-page--photo-cover",
+    invitationPreview.page === 0 && Boolean(module && module.photoCover),
+  );
   switch (invitationPreview.page) {
     case 0:
-      page.innerHTML = `<div class="eyebrow">YOU ARE INVITED</div>
-        <div class="flower" aria-hidden="true">${themes.get(current).flower || "♡"}</div>
-        <h3>${title}</h3><p class="sample-names">${names.join(" 그리고 ")}</p>
-        <p>소중한 분들을 모시고 특별한 날을 함께하고 싶습니다.<br>함께해 주시면 더없이 행복하겠습니다.</p>
-        <p>2027년 5월 22일 토요일 낮 12시</p>`;
+      page.innerHTML = module.renderOpening({
+        theme,
+        data: theme,
+        heading: title,
+        names: rawNames,
+        art,
+        renderStandardOpening,
+      });
+      if (typeof module.initializeOpening === "function") {
+        module.initializeOpening(page, {
+          state: invitationPreview,
+          optimizeUploadedPhoto,
+          renderPreviewContent,
+          toast,
+        });
+      }
       break;
     case 1:
       page.innerHTML =
         heading +
-        `
-        <img id="preview-photo" class="preview-gallery-img" alt="">
-        <div class="preview-gallery-controls">
-          <button id="preview-photo-prev" type="button">이전 사진</button>
-          <span id="preview-photo-count" role="status"></span>
-          <button id="preview-photo-next" type="button">다음 사진</button>
-        </div>`;
+        `<div class="preview-gallery-grid">${invitationPreview.photos
+          .map(
+            (photo, index) =>
+              `<div class="preview-gallery-item"><button class="preview-gallery-open" data-preview-photo="${index}" type="button" aria-label="${esc(photo.alt)} 확대 보기"><img src="${esc(photo.url)}" alt="${esc(photo.alt)}" loading="lazy"></button><button class="preview-gallery-remove" data-remove-photo="${index}" type="button" aria-label="사진 ${index + 1} 삭제"><span aria-hidden="true"></span></button></div>`,
+          )
+          .join(
+            "",
+          )}${invitationPreview.photos.length < maxPreviewPhotos ? `<button class="preview-gallery-add" data-preview-upload type="button" aria-label="사진 추가"><span aria-hidden="true"></span></button>` : ""}</div><input class="preview-gallery-input" type="file" accept=".jpg,.jpeg,.png,image/jpeg,image/png" multiple aria-label="추가할 사진 선택">`;
       configurePreviewGallery(page);
       break;
     case 2:
@@ -334,37 +484,122 @@ function renderPreviewContent() {
 }
 
 function configurePreviewGallery(page) {
-  const photo = page.querySelector("#preview-photo");
-  const count = page.querySelector("#preview-photo-count");
-  function renderPhoto(direction = 0) {
-    const image = previewPhotos[invitationPreview.photo];
+  const lightbox = document.getElementById("preview-lightbox");
+  const photo = lightbox.querySelector(".preview-lightbox-image");
+  const count = lightbox.querySelector(".preview-lightbox-count");
+  function showPhoto(index) {
+    const photos = invitationPreview.photos;
+    if (!photos.length) return;
+    invitationPreview.photo = (index + photos.length) % photos.length;
+    const image = photos[invitationPreview.photo];
     photo.src = image.url;
     photo.alt = image.alt;
-    count.textContent = `${invitationPreview.photo + 1} / ${previewPhotos.length}`;
-    animatePreviewSlide(photo, direction, 18);
+    count.textContent = `${invitationPreview.photo + 1} / ${photos.length}`;
   }
-  page.querySelector("#preview-photo-prev").onclick = () => {
-    invitationPreview.photo =
-      (invitationPreview.photo + previewPhotos.length - 1) %
-      previewPhotos.length;
-    renderPhoto(-1);
+
+  page.querySelectorAll("[data-preview-photo]").forEach((button) => {
+    button.onclick = () => {
+      showPhoto(Number(button.dataset.previewPhoto));
+      lightbox.showModal();
+    };
+  });
+  lightbox.querySelector("[data-photo-previous]").onclick = () => showPhoto(invitationPreview.photo - 1);
+  lightbox.querySelector("[data-photo-next]").onclick = () => showPhoto(invitationPreview.photo + 1);
+  lightbox.querySelector("[data-photo-close]").onclick = () => lightbox.close();
+  page.querySelectorAll("[data-remove-photo]").forEach((button) => {
+    button.onclick = () => {
+      invitationPreview.photos.splice(Number(button.dataset.removePhoto), 1);
+      invitationPreview.photo = Math.min(invitationPreview.photo, invitationPreview.photos.length - 1);
+      renderPreviewContent();
+    };
+  });
+  const uploadInput = page.querySelector(".preview-gallery-input");
+  const uploadButton = page.querySelector("[data-preview-upload]");
+  if (uploadButton) uploadButton.onclick = () => uploadInput.click();
+  uploadInput.onchange = async () => {
+    const files = Array.from(uploadInput.files);
+    if (!files.length) return;
+    if (files.some((file) => !/\.(jpe?g|png)$/i.test(file.name))) {
+      toast("JPG, JPEG, PNG 형식의 이미지만 올릴 수 있어요.");
+      uploadInput.value = "";
+      return;
+    }
+    const availableSlots = maxPreviewPhotos - invitationPreview.photos.length;
+    if (availableSlots <= 0) {
+      toast(`사진은 최대 ${maxPreviewPhotos}장까지 추가할 수 있어요.`);
+      uploadInput.value = "";
+      return;
+    }
+    let uploadedCount = 0;
+    let failedCount = 0;
+    for (const file of files.slice(0, availableSlots)) {
+      try {
+        const url = await optimizeUploadedPhoto(file);
+        invitationPreview.photos.push({ url, alt: "업로드한 사진" });
+        uploadedCount += 1;
+      } catch {
+        failedCount += 1;
+      }
+    }
+    const messages = [];
+    if (files.length > availableSlots) messages.push(`사진은 최대 ${maxPreviewPhotos}장까지 추가할 수 있어요.`);
+    if (failedCount) messages.push(`${failedCount}개 이미지를 처리하지 못했어요.`);
+    if (messages.length) toast(messages.join(" "));
+    uploadInput.value = "";
+    if (uploadedCount) renderPreviewContent();
   };
-  page.querySelector("#preview-photo-next").onclick = () => {
-    invitationPreview.photo =
-      (invitationPreview.photo + 1) % previewPhotos.length;
-    renderPhoto(1);
+  lightbox.onclick = (event) => {
+    if (event.target === lightbox) lightbox.close();
   };
-  renderPhoto();
+  lightbox.onkeydown = (event) => {
+    if (event.key === "Escape") {
+      event.preventDefault();
+      lightbox.close();
+      return;
+    }
+    if (event.key === "ArrowLeft" || event.key === "ArrowRight") {
+      event.preventDefault();
+      showPhoto(invitationPreview.photo + (event.key === "ArrowLeft" ? -1 : 1));
+    }
+  };
+  showPhoto(invitationPreview.photo);
+}
+
+async function optimizeUploadedPhoto(file) {
+  const bitmap = await createImageBitmap(file);
+  try {
+    const scale = Math.min(1, 1600 / Math.max(bitmap.width, bitmap.height));
+    const canvas = document.createElement("canvas");
+    canvas.width = Math.round(bitmap.width * scale);
+    canvas.height = Math.round(bitmap.height * scale);
+    canvas.getContext("2d").drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+    const outputType = /\.png$/i.test(file.name) ? "image/webp" : "image/jpeg";
+    const blob = await new Promise((resolve, reject) => {
+      canvas.toBlob(
+        (result) => (result ? resolve(result) : reject(new Error("이미지를 압축하지 못했습니다."))),
+        outputType,
+        0.82,
+      );
+    });
+    return await new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onload = () => {
+        if (typeof reader.result === "string") resolve(reader.result);
+        else reject(new Error("이미지를 읽지 못했습니다."));
+      };
+      reader.onerror = () => reject(reader.error || new Error("이미지를 읽지 못했습니다."));
+      reader.readAsDataURL(blob);
+    });
+  } finally {
+    bitmap.close();
+  }
 }
 
 function configurePreviewGuestbook(page) {
   const entries = page.querySelector("#preview-guestbook-entries");
   function renderEntries() {
     entries.innerHTML = invitationPreview.guestbook
-      .map(
-        ({ author, message }) =>
-          `<li><strong>${esc(author)}</strong><span>${esc(message)}</span></li>`,
-      )
+      .map(({ author, message }) => `<li><strong>${esc(author)}</strong><span>${esc(message)}</span></li>`)
       .join("");
   }
   page.querySelector("form").onsubmit = (event) => {
@@ -400,8 +635,65 @@ function animatePreviewSlide(element, direction, distance) {
   });
 }
 
+function initializeStickyTabs() {
+  const tabs = document.querySelector(".tabs");
+  const steps = document.getElementById("how");
+  const { gsap, ScrollTrigger } = window;
+  if (!tabs || !steps || !gsap || !ScrollTrigger) return;
+
+  gsap.registerPlugin(ScrollTrigger);
+  const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const showTabs = () => {
+    tabs.classList.add("is-sticky");
+    if (reduceMotion) {
+      gsap.set(tabs, { clearProps: "transform,opacity,visibility" });
+      return;
+    }
+    gsap.fromTo(
+      tabs,
+      { y: -12, autoAlpha: 0 },
+      {
+        y: 0,
+        autoAlpha: 1,
+        duration: 0.22,
+        ease: "power2.out",
+        overwrite: true,
+        clearProps: "transform,opacity,visibility",
+      },
+    );
+  };
+  const hideTabs = () => {
+    if (reduceMotion) {
+      tabs.classList.remove("is-sticky");
+      gsap.set(tabs, { clearProps: "transform,opacity,visibility" });
+      return;
+    }
+    gsap.to(tabs, {
+      y: -12,
+      autoAlpha: 0,
+      duration: 0.16,
+      ease: "power2.in",
+      overwrite: true,
+      clearProps: "transform,opacity,visibility",
+      onComplete: () => tabs.classList.remove("is-sticky"),
+    });
+  };
+
+  ScrollTrigger.create({
+    trigger: tabs,
+    start: "top top",
+    endTrigger: steps,
+    end: "top bottom",
+    onEnter: showTabs,
+    onEnterBack: showTabs,
+    onLeave: hideTabs,
+    onLeaveBack: hideTabs,
+  });
+}
+
 async function initializeThemes() {
-  const url = new URL("themes.json", document.currentScript.src);
+  const scriptUrl = document.currentScript.src;
+  const url = new URL("themes.json", scriptUrl);
   const cards = document.getElementById("cards");
   const previewMount = document.getElementById("theme-preview");
   try {
@@ -409,14 +701,42 @@ async function initializeThemes() {
     if (!response.ok) throw new Error(`Theme request failed: ${response.status}`);
     const data = await response.json();
     if (!Array.isArray(data) || !data.length) throw new Error("No themes were loaded");
-    for (const theme of data) themes.set(theme.id, theme);
+    const loadedThemes = await Promise.all(
+      data.map(async (theme) => {
+        const { data: dataFile, ...catalog } = theme;
+        if (typeof dataFile !== "string" || !dataFile) throw new Error(`Theme data file is missing for ${theme.id}`);
+        const module = themeModules[theme.id];
+        if (!module || typeof module.renderOpening !== "function") {
+          throw new Error(`Theme script is missing for ${theme.id}`);
+        }
+        const number = String(theme.id + 1).padStart(2, "0");
+        const templateUrl = new URL(`../../themes/type_${number}.html`, scriptUrl);
+        const dataUrl = new URL(dataFile, scriptUrl);
+        const [dataResponse, templateResponse] = await Promise.all([fetch(dataUrl), fetch(templateUrl)]);
+        if (!dataResponse.ok) throw new Error(`Theme data request failed: ${dataResponse.status}`);
+        if (!templateResponse.ok) throw new Error(`Theme template request failed: ${templateResponse.status}`);
+        const typeData = await dataResponse.json();
+        if (!typeData || Number(typeData.id) !== Number(theme.id)) {
+          throw new Error(`Theme data ID does not match theme ${theme.id}: ${dataUrl}`);
+        }
+        const template = (await templateResponse.text()).trim();
+        if (!template) throw new Error(`Theme template is empty: ${templateUrl}`);
+        return { theme: { ...catalog, ...typeData }, template };
+      }),
+    );
+    for (const { theme, template } of loadedThemes) {
+      themes.set(theme.id, theme);
+      themeTemplates.set(theme.id, template);
+    }
   } catch (error) {
     console.error(error);
     (previewMount || cards).innerHTML = '<p role="alert">테마를 불러오지 못했습니다. 페이지를 새로고침해 주세요.</p>';
     return;
   }
 
+  cleanExpiredInvitations();
   document.getElementById("close-modal").onclick = () => modal.close();
+  document.getElementById("my-invites").onclick = myInvites;
   modal.addEventListener("click", (event) => {
     if (event.target === modal) modal.close();
   });
@@ -430,17 +750,15 @@ async function initializeThemes() {
     return;
   }
 
+  renderHeroThemes();
   document.querySelectorAll("[data-filter]").forEach(
     (b) =>
       (b.onclick = () => {
         filter = b.dataset.filter;
-        document
-          .querySelectorAll(".tab")
-          .forEach((x) => x.classList.toggle("active", x === b));
+        document.querySelectorAll(".tab").forEach((x) => x.classList.toggle("active", x === b));
         render();
       }),
   );
-  document.getElementById("my-invites").onclick = myInvites;
   document.getElementById("browse-themes").onclick = () =>
     document.getElementById("themes").scrollIntoView({ behavior: "smooth" });
   cards.addEventListener("click", (event) => {
@@ -463,6 +781,7 @@ async function initializeThemes() {
   });
 
   render();
+  initializeStickyTabs();
   guest();
   window.addEventListener("hashchange", () => {
     if (location.hash.startsWith("#invite=")) guest();

@@ -1,0 +1,5 @@
+.preview-device[data-theme="3"] { --card-bg: #24394b; --card-ink: #f7eed8; --card-accent: #e2cb93; --card-border: #617184; --card-soft: #31495c; background: #e9edf0; }
+.night { background: #e8ebee; }
+.night .invite, .invite.theme-type-04 { background: #283f51; color: #e9e2ca; }
+.night .script, .theme-type-04 .script { color: #dbcb9e; }
+.night .flower, .theme-type-04 .flower { color: #d0bb80; }

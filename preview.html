@@ -6,8 +6,21 @@
     <title>테마 미리보기 — 온레터</title>
     <link rel="icon" type="image/png" href="./assets/img/logo_symbol.png" />
     <link rel="stylesheet" href="./assets/css/style.css" />
+    <link rel="stylesheet" href="./assets/css/type_01.css" />
+    <link rel="stylesheet" href="./assets/css/type_02.css" />
+    <link rel="stylesheet" href="./assets/css/type_03.css" />
+    <link rel="stylesheet" href="./assets/css/type_04.css" />
   </head>
   <body>
+    <header>
+      <a class="logo" href="./index.html">온레터</a>
+      <nav>
+        <a href="./index.html#themes">초대장 테마</a>
+        <a href="./index.html#how">이용 안내</a>
+        <a href="./index.html#faq">자주 묻는 질문</a>
+      </nav>
+      <button class="outline" id="my-invites">내 초대장</button>
+    </header>
     <main class="theme-preview" aria-labelledby="preview-title">
       <a href="./index.html#themes">← 테마 목록</a>
       <h1 id="preview-title">테마 미리보기</h1>
@@ -15,6 +28,21 @@
         <p role="status">테마를 불러오는 중입니다.</p>
       </div>
     </main>
+    <footer>
+      <div class="footer-logo"><img src="./assets/img/logo.svg" alt="온레터" height="22" /></div>
+      <div>마음을 담아, 오래 기억될 초대.<br /><br />© 2026 ONLETTER. &nbsp; 체험 서비스</div>
+    </footer>
+    <dialog class="preview-lightbox" id="preview-lightbox" aria-label="확대된 사진 보기">
+      <button class="preview-lightbox-close" data-photo-close type="button" aria-label="사진 확대 닫기">×</button>
+      <div class="preview-lightbox-content">
+        <img class="preview-lightbox-image" alt="" />
+        <div class="preview-lightbox-count" role="status" aria-live="polite"></div>
+        <div class="preview-lightbox-controls" aria-label="사진 이동">
+          <button data-photo-previous type="button" aria-label="이전 사진">‹</button>
+          <button data-photo-next type="button" aria-label="다음 사진">›</button>
+        </div>
+      </div>
+    </dialog>
     <dialog id="modal" aria-labelledby="mtitle">
       <div class="modal-head">
         <h2 id="mtitle"></h2>
@@ -24,6 +52,10 @@
     </dialog>
     <div id="toast" class="toast hidden" role="status"></div>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/gsap.min.js"></script>
+    <script src="./assets/js/type_01.js"></script>
+    <script src="./assets/js/type_02.js"></script>
+    <script src="./assets/js/type_03.js"></script>
+    <script src="./assets/js/type_04.js"></script>
     <script src="./assets/js/slides.js"></script>
   </body>
 </html>

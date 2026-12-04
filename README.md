@@ -43,15 +43,32 @@
 ├── index.html
 ├── preview.html
 ├── README.md
+├── themes/
+│   ├── type_01.html
+│   ├── type_02.html
+│   ├── type_03.html
+│   └── type_04.html
 ├── assets/
 │   ├── css/
-│   │   └── style.css
+│   │   ├── style.css
+│   │   ├── type_01.css
+│   │   ├── type_02.css
+│   │   ├── type_03.css
+│   │   └── type_04.css
 │   ├── img/
 │   │   ├── logo.svg
 │   │   └── logo_symbol.png
 │   └── js/
 │       ├── slides.js
-│       └── themes.json
+│       ├── themes.json
+│       ├── type_01.js
+│       ├── type_01.json
+│       ├── type_02.js
+│       ├── type_02.json
+│       ├── type_03.js
+│       ├── type_03.json
+│       ├── type_04.js
+│       └── type_04.json
 ├── docs/
 │   ├── CSS-FORMATTING.md
 │   ├── HTML-FORMATTING.md
@@ -71,7 +88,10 @@
 
 - [index.html](index.html)은 온레터의 메인 페이지입니다. 로고, 파비콘, 스타일과 스크립트는 `assets/`에서 불러옵니다.
 - [preview.html](preview.html?theme=0)은 선택한 테마의 슬라이드를 표시하는 미리보기 페이지입니다.
-- [slides.js](assets/js/slides.js)는 같은 폴더의 [themes.json](assets/js/themes.json)을 읽어 테마 목록을 표시하고 미리보기와 초대장 제작 흐름을 처리합니다.
+- [slides.js](assets/js/slides.js)는 [themes.json](assets/js/themes.json)의 카탈로그와 `type_01.json`~`type_04.json`의 테마별 데이터, 테마 템플릿을 읽어 미리보기와 초대장 제작 흐름을 처리합니다. `type_01.js`~`type_04.js`는 각 테마의 첫 슬라이드와 전용 동작을 등록합니다.
+- 각 테마의 HTML, CSS, JS, JSON은 각각 `themes/type_NN.html`, `assets/css/type_NN.css`, `assets/js/type_NN.js`, `assets/js/type_NN.json`에서 관리합니다. 카탈로그 ID 0~3은 `type_01`~`type_04`에 대응하며, 공통 레이아웃과 기능은 `style.css`와 `slides.js`에 둡니다.
+- 생성된 초대장은 행사일 다음 날 현지 자정에 만료됩니다. 앱은 만료된 초대장 데이터를 브라우저 저장소에서 정리하고, 발급 링크도 만료 후 화면 표시를 차단합니다. 링크 내용은 URL에 포함되므로 링크 문자열 자체는 브라우저 기록이나 수신자 기기에서 제거할 수 없습니다.
+- 메인 히어로는 `themes.json`의 `BEST` 테마를 초대장 카드로 표시하고, `NEW` 테마만 ID 내림차순으로 휴대폰 목업에서 5초마다 자동 전환합니다. 새 테마 ID는 기존보다 큰 값으로 지정해야 최신 테마가 먼저 표시됩니다.
 - `docs/`에는 정렬 규칙과 설정 안내를, `tools/`에는 CSS 정렬용 Prettier 플러그인을 둡니다.
 - `.prettierrc.json`과 `.vscode/`는 저장 시 정렬을 설정합니다. 설치된 개발 도구 버전은 `package-lock.json`에 기록됩니다.
 

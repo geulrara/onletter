@@ -7,13 +7,15 @@
     <meta name="description" content="마음을 닮은 모바일 초대장. 테마를 고르고 나만의 초대장을 완성하세요." />
     <link rel="icon" type="image/png" href="./assets/img/logo_symbol.png" />
     <link rel="stylesheet" href="./assets/css/style.css" />
+    <link rel="stylesheet" href="./assets/css/type_01.css" />
+    <link rel="stylesheet" href="./assets/css/type_02.css" />
+    <link rel="stylesheet" href="./assets/css/type_03.css" />
+    <link rel="stylesheet" href="./assets/css/type_04.css" />
   </head>
   <body>
     <div id="app">
       <header>
-        <a class="logo" href="#">
-          <img src="./assets/img/logo.svg" alt="온레터" width="83" height="16" />
-        </a>
+        <a class="logo" href="#">온레터</a>
         <nav>
           <a href="#themes">초대장 테마</a>
           <a href="#how">이용 안내</a>
@@ -35,17 +37,8 @@
             </div>
             <div class="hero-art">
               <div class="orb"></div>
-              <div class="invite">
-                <div class="over">WE ARE GETTING MARRIED</div>
-                <div class="flower">❧</div>
-                <div class="script">Our beginning</div>
-                <div class="names">아름 &nbsp; 그리고 &nbsp; 다운</div>
-                <div class="date">2027. 05. 22. SAT 12:00<br />그랜드 하우스 가든홀</div>
-              </div>
-              <div class="phone">
-                <div class="photo"></div>
-                <div class="phone-text">아름, 다운의 결혼식<small>2027. 05. 22 · SATURDAY</small></div>
-              </div>
+              <div class="hero-best-theme" id="hero-best-theme"></div>
+              <div class="phone" id="hero-new-theme" aria-label="새 테마 미리보기"></div>
               <div class="floating"><span>✧</span> 마음에 남는 초대, 온레터</div>
             </div>
           </div>
@@ -115,7 +108,7 @@
         </section>
       </main>
       <footer>
-        <div class="logo footer-logo">온레터</div>
+        <div class="footer-logo"><img src="./assets/img/logo.svg" alt="온레터" height="22" /></div>
         <div>마음을 담아, 오래 기억될 초대.<br /><br />© 2026 ONLETTER. &nbsp; 체험 서비스</div>
       </footer>
     </div>
@@ -128,6 +121,11 @@
     </dialog>
     <div id="toast" class="toast hidden" role="status"></div>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/gsap.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/ScrollTrigger.min.js"></script>
+    <script src="./assets/js/type_01.js"></script>
+    <script src="./assets/js/type_02.js"></script>
+    <script src="./assets/js/type_03.js"></script>
+    <script src="./assets/js/type_04.js"></script>
     <script src="./assets/js/slides.js"></script>
   </body>
 </html>
