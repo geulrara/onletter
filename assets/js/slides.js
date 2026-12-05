@@ -326,6 +326,12 @@ function preview(id) {
     coverPhoto: null,
     photos: previewPhotos.map((photo) => ({ ...photo })),
     values: [...defaultPreviewNames],
+    location: {
+      venue: "아펠가모 광화문 B2 로스타뉴홀",
+      address: "서울 종로구 종로1길 50",
+      lat: 37.5716,
+      lng: 126.9769,
+    },
     guestbook: [],
   };
   const theme = themes.get(id);
@@ -352,6 +358,10 @@ function preview(id) {
             <label class="field">첫 번째 이름<input id="preview-name-0" maxlength="30" value="아름"></label>
             <label class="field">두 번째 이름<input id="preview-name-1" maxlength="30" value="다운"></label>
           </div>
+          <div class="preview-address-field">
+            <label class="field">주소<input id="preview-address" maxlength="180" value="서울 종로구 종로1길 50"></label>
+            <button class="outline" id="preview-address-search" type="button">지도에서 위치 찾기</button>
+          </div>
         </div>
         <div class="preview-actions">
           <nav class="preview-index" aria-label="미리보기 페이지 선택">
@@ -371,6 +381,13 @@ function preview(id) {
       if ([0, 2, 4].includes(invitationPreview.page)) renderPreviewContent();
     };
   });
+  document.getElementById("preview-address").oninput = (event) => {
+    invitationPreview.location.address = event.target.value;
+    invitationPreview.location.lat = null;
+    invitationPreview.location.lng = null;
+    if (invitationPreview.page === 3) renderPreviewContent();
+  };
+  document.getElementById("preview-address-search").onclick = () => geocodePreviewAddress();
   document.getElementById("preview-prev").onclick = () => changePreviewPage(invitationPreview.page - 1);
   document.getElementById("preview-next").onclick = () => changePreviewPage(invitationPreview.page + 1);
   document.getElementById("preview-page").onkeydown = (event) => {
@@ -399,6 +416,8 @@ function changePreviewPage(index) {
   });
   renderPreviewContent();
   const page = document.getElementById("preview-page");
+  page.classList.toggle("preview-page--top-aligned", invitationPreview.page !== 0);
+  if (invitationPreview.page === 3) initializePreviewMap(page);
   page.scrollTop = 0;
   if (invitationPreview.page !== 1) animatePreviewSlide(page, direction, 10);
   if (previous === document.activeElement && previous.disabled) next.focus();
@@ -417,6 +436,7 @@ function renderPreviewContent() {
     "preview-page--photo-cover",
     invitationPreview.page === 0 && Boolean(module && module.photoCover),
   );
+  page.classList.toggle("preview-page--location", invitationPreview.page === 3);
   switch (invitationPreview.page) {
     case 0:
       page.innerHTML = module.renderOpening({
@@ -457,10 +477,15 @@ function renderPreviewContent() {
       break;
     case 3:
       page.innerHTML =
-        heading +
-        `
-        <div class="preview-map"><span aria-hidden="true">⌖</span><strong>그랜드 하우스 가든홀</strong><p>서울특별시 중구 세종대로 110<br>예시 행사 장소 및 주소</p></div>
-        <a href="https://map.naver.com/p/search/${encodeURIComponent("서울특별시 중구 세종대로 110")}" target="_blank" rel="noopener noreferrer">예시 주소 지도에서 보기</a>`;
+        `<div class="eyebrow">LOCATION</div><h3>오시는 길</h3>
+        <p class="preview-location-venue">${esc(invitationPreview.location.venue)}</p>
+        <p class="preview-location-address">${esc(invitationPreview.location.address)}</p>
+        <div class="preview-map" data-map-lat="${invitationPreview.location.lat}" data-map-lng="${invitationPreview.location.lng}" aria-label="${esc(invitationPreview.location.venue)} 위치 지도"></div>
+        <a class="preview-map-link" href="https://map.naver.com/p/search/${encodeURIComponent(invitationPreview.location.address)}" target="_blank" rel="noopener noreferrer">지도에서 보기</a>
+        <div class="preview-transit" aria-label="교통 안내">
+          <div class="preview-transit-item"><span class="preview-transit-icon" aria-hidden="true">지하철</span><div><strong>지하철</strong><p>[5호선] 광화문역 2번 출구 도보 3분<br>[1호선] 종각역 1번 출구 도보 8분</p></div></div>
+          <div class="preview-transit-item"><span class="preview-transit-icon" aria-hidden="true">버스</span><div><strong>버스</strong><p>광화문·종로1가 정류장 하차<br>간선 101, 160, 260, 270</p></div></div>
+        </div>`;
       break;
     case 4:
       page.innerHTML =
@@ -481,6 +506,80 @@ function renderPreviewContent() {
       configurePreviewGuestbook(page);
       break;
   }
+  if (invitationPreview.page === 3) initializePreviewMap(page);
+}
+
+function loadNaverMaps(clientId, callback) {
+  if (window.naver?.maps) {
+    callback();
+    return;
+  }
+  const existing = document.querySelector("script[data-naver-maps]");
+  if (existing) {
+    existing.addEventListener("load", callback, { once: true });
+    return;
+  }
+  const script = document.createElement("script");
+  script.dataset.naverMaps = "true";
+  script.src = `https://oapi.map.naver.com/openapi/v3/maps.js?ncpKeyId=${encodeURIComponent(clientId)}&submodules=geocoder`;
+  script.onload = callback;
+  script.onerror = () => toast("네이버 지도 API를 불러오지 못했습니다.");
+  document.head.appendChild(script);
+}
+
+function geocodePreviewAddress() {
+  const clientId = window.NAVER_MAP_CLIENT_ID || document.documentElement.dataset.naverMapClientId;
+  const address = invitationPreview.location.address.trim();
+  if (!address) {
+    toast("주소를 입력해 주세요.");
+    return;
+  }
+  if (!clientId) {
+    toast("네이버 지도 API 키를 연결해 주세요.");
+    return;
+  }
+  loadNaverMaps(clientId, () => {
+    if (!window.naver?.maps?.Service) {
+      toast("네이버 주소 검색 API를 사용할 수 없습니다.");
+      return;
+    }
+    naver.maps.Service.geocode({ query: address }, (status, response) => {
+      if (status !== naver.maps.Service.Status.OK || !response.v2.addresses.length) {
+        toast("입력한 주소의 위치를 찾지 못했습니다.");
+        return;
+      }
+      const result = response.v2.addresses[0];
+      invitationPreview.location.lat = Number(result.y);
+      invitationPreview.location.lng = Number(result.x);
+      renderPreviewContent();
+      toast("주소 위치를 지도에 반영했습니다.");
+    });
+  });
+}
+
+function initializePreviewMap(page) {
+  if (!page.classList.contains("preview-page--location")) return;
+  const map = page.querySelector(".preview-map");
+  if (!map || map.dataset.mapInitialized) return;
+  map.dataset.mapInitialized = "true";
+  const lat = Number(map.dataset.mapLat) || 37.5716;
+  const lng = Number(map.dataset.mapLng) || 126.9769;
+  const clientId = window.NAVER_MAP_CLIENT_ID || document.documentElement.dataset.naverMapClientId;
+  map.innerHTML = '<div class="preview-map-fallback" aria-hidden="true"><span class="preview-map-pin"></span><span class="preview-map-label">NAVER MAP</span></div>';
+  if (!clientId) return;
+
+  const renderMap = () => {
+    if (!window.naver?.maps) return;
+    map.innerHTML = "";
+    const center = new naver.maps.LatLng(lat, lng);
+    new naver.maps.Map(map, { center, zoom: 16, zoomControl: false, scaleControl: false });
+    new naver.maps.Marker({ position: center, map });
+  };
+  if (window.naver?.maps) {
+    renderMap();
+    return;
+  }
+  loadNaverMaps(clientId, renderMap);
 }
 
 function configurePreviewGallery(page) {
