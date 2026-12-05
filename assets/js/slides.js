@@ -471,9 +471,9 @@ function renderPreviewContent() {
       break;
     case 2:
       page.innerHTML =
-        heading +
-        `<p>행사에 대해 궁금한 점은 아래 연락처로 문의해 주세요.</p>
-        <ul class="preview-rows">${names.map((name, index) => `<li><strong>${name}</strong><span>010-••••-000${index + 1} · 예시 연락처</span></li>`).join("")}</ul>`;
+        `<div class="eyebrow">CONTACT</div><h3>연락처</h3>
+        <p class="preview-section-lead">궁금한 점은 언제든 편하게 연락 주세요.</p>
+        <ul class="preview-rows preview-contact-list">${names.map((name, index) => `<li><div><strong>${name}</strong><span>010-••••-000${index + 1}</span></div><a class="preview-inline-action" href="tel:0100000000${index + 1}">전화하기</a></li>`).join("")}</ul>`;
       break;
     case 3:
       page.innerHTML =
@@ -489,19 +489,21 @@ function renderPreviewContent() {
       break;
     case 4:
       page.innerHTML =
-        heading +
-        `<p>마음 전하실 곳</p>
-        <ul class="preview-rows">${names.map((name, index) => `<li><strong>${name} · 예금주</strong><span>예시은행 000-••••-000${index + 1}</span></li>`).join("")}</ul>
-        <p>계좌번호는 미리보기용입니다.</p>`;
+        `<div class="eyebrow">ACCOUNT</div><h3>마음 전하실 곳</h3>
+        <p class="preview-section-lead">참석이 어려운 분들을 위해 계좌번호를 안내드립니다.</p>
+        <ul class="preview-rows preview-account-list">${names.map((name, index) => `<li><strong>${name} · 예금주</strong><span>예시은행 000-••••-000${index + 1}</span><button class="preview-inline-action" data-copy-account="예시은행 000-••••-000${index + 1}" type="button">계좌번호 복사</button></li>`).join("")}</ul>
+        <p class="preview-section-note">계좌번호는 미리보기용 예시입니다.</p>`;
+      configurePreviewAccounts(page);
       break;
     case 5:
       page.innerHTML =
-        heading +
-        `<form class="preview-guestbook">
-        <label>작성자<input name="author" maxlength="30" required></label>
-        <label>축하 메시지<textarea name="message" rows="2" maxlength="200" required></textarea></label>
-        <button type="submit">방명록 남기기</button>
-      </form><p role="status" id="preview-guestbook-status">미리보기에서만 보이는 방명록입니다.</p>
+        `<div class="eyebrow">GUESTBOOK</div><h3>축하의 마음을 남겨주세요</h3>
+        <p class="preview-section-lead">두 분의 새로운 시작을 축복하는 따뜻한 마음을 남겨주세요.</p>
+        <form class="preview-guestbook">
+        <label>작성자<input name="author" maxlength="30" placeholder="이름을 입력해 주세요" required></label>
+        <label>축하 메시지<textarea name="message" rows="3" maxlength="200" placeholder="축하 메시지를 남겨주세요" required></textarea></label>
+        <button type="submit">축하 메시지 남기기</button>
+      </form><p role="status" id="preview-guestbook-status">소중한 마음을 남겨주세요.</p>
       <ul class="preview-rows" id="preview-guestbook-entries"></ul>`;
       configurePreviewGuestbook(page);
       break;
@@ -580,6 +582,19 @@ function initializePreviewMap(page) {
     return;
   }
   loadNaverMaps(clientId, renderMap);
+}
+
+function configurePreviewAccounts(page) {
+  page.querySelectorAll("[data-copy-account]").forEach((button) => {
+    button.onclick = async () => {
+      try {
+        await navigator.clipboard.writeText(button.dataset.copyAccount);
+        toast("계좌번호를 복사했습니다.");
+      } catch {
+        toast("계좌번호 복사에 실패했습니다.");
+      }
+    };
+  });
 }
 
 function configurePreviewGallery(page) {
