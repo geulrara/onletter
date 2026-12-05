@@ -73,7 +73,10 @@ nav a:hover { color: #7b925b; }
 .step-icon { font-size: 26px; color: #7f9469; }
 .step-grid h3 { font-size: 15px; font-weight: 500; }
 .step-grid p { color: #8a9085; font-size: 13px; line-height: 1.8; }
-footer { max-width: 1280px; margin: auto; padding: 34px 42px; display: flex; justify-content: space-between; font-size: 12px; color: #8b9188; }
+footer { max-width: 1280px; margin: auto; padding: 34px 42px; display: flex; justify-content: space-between; border-top: 1px solid var(--line); font-size: 12px; color: #8b9188; }
+.site-footer { flex-wrap: wrap; row-gap: 20px; }
+.footer-business { margin: 0; padding: 0; list-style: none; }
+.footer-copyright { flex: 0 0 100%; text-align: center; }
 dialog { border: 0; border-radius: 15px; padding: 0; max-width: 900px; width: calc(100% - 32px); color: var(--ink); box-shadow: 0 20px 90px #0003; }
 dialog::backdrop { background: #1b2e2680; backdrop-filter: blur(4px); }
 .modal-head { display: flex; justify-content: space-between; align-items: center; padding: 22px 28px; border-bottom: 1px solid var(--line); }

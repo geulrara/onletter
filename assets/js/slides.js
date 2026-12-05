@@ -281,7 +281,7 @@ function guest() {
   }
 }
 
-const previewSections = ["첫인사말", "갤러리", "연락처", "위치", "축의금", "방명록"];
+const previewSections = ["인사말", "갤러리", "연락처", "위치", "축의금", "방명록"];
 const maxPreviewPhotos = 8;
 const previewPhotos = [
   {
