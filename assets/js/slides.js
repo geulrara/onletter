@@ -90,9 +90,9 @@ function art(t, d) {
   return markup;
 }
 function renderStandardOpening({ theme, data, heading, names }) {
-  return `<div class="eyebrow">${esc(data.opening.eyebrow)}</div>
+  return `<div class="preview-subtitle"><div class="eyebrow">${esc(data.opening.eyebrow)}</div>
     <div class="flower" aria-hidden="true">${esc(theme.flower || "♡")}</div>
-    <h3>${esc(heading)}</h3><p class="sample-names">${names.map(esc).join(" 그리고 ")}</p>
+    <h3>${esc(heading)}</h3></div><p class="sample-names">${names.map(esc).join(" 그리고 ")}</p>
     <p>${esc(data.opening.message).replace(/\r?\n/g, "<br>")}</p>
     <p>${esc(data.opening.date)}</p>`;
 }
@@ -281,7 +281,8 @@ function guest() {
   }
 }
 
-const previewSections = ["인사말", "갤러리", "연락처", "위치", "축의금", "방명록"];
+const previewSections = ["인사말", "갤러리", "연락처", "오시는 길", "축의금", "방명록"];
+const previewSectionLabels = ["인사말", "갤러리", "연락하기", "오시는 길", "축의금", "방명록"];
 const maxPreviewPhotos = 8;
 const previewPhotos = [
   {
@@ -311,6 +312,7 @@ const previewPhotos = [
 ];
 
 let invitationPreview;
+let previewGalleryResizeObserver;
 const defaultPreviewNames = ["아름", "다운"];
 
 function invitationPreviewNames() {
@@ -324,7 +326,8 @@ function preview(id) {
     page: 0,
     photo: 0,
     coverPhoto: null,
-    photos: previewPhotos.map((photo) => ({ ...photo })),
+    photos: previewPhotos.slice(0, 4).map((photo) => ({ ...photo })),
+    photoCursor: 4,
     values: [...defaultPreviewNames],
     location: {
       venue: "아펠가모 광화문 B2 로스타뉴홀",
@@ -354,19 +357,19 @@ function preview(id) {
         <div class="preview-intro">
           <h3>${theme.name}</h3>
           <p class="notice">이름을 입력하면 샘플 초대장에 바로 반영됩니다.</p>
+          <nav class="preview-index" aria-label="미리보기 페이지 선택">
+            ${previewSectionLabels.map((title, index) => `<button type="button" data-preview-page="${index}">${title}</button>`).join("")}
+          </nav>
           <div class="fields">
             <label class="field">첫 번째 이름<input id="preview-name-0" maxlength="30" value="아름"></label>
             <label class="field">두 번째 이름<input id="preview-name-1" maxlength="30" value="다운"></label>
           </div>
-          <div class="preview-address-field">
+          <div class="preview-address-field" hidden>
             <label class="field">주소<input id="preview-address" maxlength="180" value="서울 종로구 종로1길 50"></label>
-            <button class="outline" id="preview-address-search" type="button">지도에서 위치 찾기</button>
+            <button class="outline" id="preview-address-search" type="button">주소 검색</button>
           </div>
         </div>
         <div class="preview-actions">
-          <nav class="preview-index" aria-label="미리보기 페이지 선택">
-            ${previewSections.map((title, index) => `<button type="button" data-preview-page="${index}">${title}</button>`).join("")}
-          </nav>
           <button class="primary wide" type="button" id="preview-checkout">이 테마로 만들기 · ${money(theme.price)}</button>
         </div>
       </div>
@@ -387,7 +390,7 @@ function preview(id) {
     invitationPreview.location.lng = null;
     if (invitationPreview.page === 3) renderPreviewContent();
   };
-  document.getElementById("preview-address-search").onclick = () => geocodePreviewAddress();
+  document.getElementById("preview-address-search").onclick = openAddressSearch;
   document.getElementById("preview-prev").onclick = () => changePreviewPage(invitationPreview.page - 1);
   document.getElementById("preview-next").onclick = () => changePreviewPage(invitationPreview.page + 1);
   document.getElementById("preview-page").onkeydown = (event) => {
@@ -406,8 +409,10 @@ function changePreviewPage(index) {
   invitationPreview.page = index;
   const previous = document.getElementById("preview-prev");
   const next = document.getElementById("preview-next");
+  const addressField = document.querySelector(".preview-address-field");
   previous.disabled = index === 0;
   next.disabled = index === previewSections.length - 1;
+  if (addressField) addressField.hidden = index !== 3;
   document.getElementById("preview-count").textContent =
     `${index + 1} / ${previewSections.length} · ${previewSections[index]}`;
   document.querySelectorAll("[data-preview-page]").forEach((button) => {
@@ -431,12 +436,13 @@ function renderPreviewContent() {
   const theme = themes.get(current);
   const module = themeModules[current];
   const title = previewSections[invitationPreview.page];
-  const heading = `<div class="eyebrow">ON LETTER</div><h3>${title}</h3>`;
+  const subtitle = (eyebrow, label) => `<div class="preview-subtitle"><div class="eyebrow">${eyebrow}</div><h3>${label}</h3></div>`;
   page.classList.toggle(
     "preview-page--photo-cover",
     invitationPreview.page === 0 && Boolean(module && module.photoCover),
   );
   page.classList.toggle("preview-page--location", invitationPreview.page === 3);
+  page.classList.toggle("preview-page--opening", invitationPreview.page === 0);
   switch (invitationPreview.page) {
     case 0:
       page.innerHTML = module.renderOpening({
@@ -458,7 +464,7 @@ function renderPreviewContent() {
       break;
     case 1:
       page.innerHTML =
-        heading +
+        subtitle("ON LETTER", title) +
         `<div class="preview-gallery-grid">${invitationPreview.photos
           .map(
             (photo, index) =>
@@ -471,25 +477,26 @@ function renderPreviewContent() {
       break;
     case 2:
       page.innerHTML =
-        `<div class="eyebrow">CONTACT</div><h3>연락처</h3>
+        `${subtitle("CONTACT", "연락처")}
         <p class="preview-section-lead">궁금한 점은 언제든 편하게 연락 주세요.</p>
         <ul class="preview-rows preview-contact-list">${names.map((name, index) => `<li><div><strong>${name}</strong><span>010-••••-000${index + 1}</span></div><a class="preview-inline-action" href="tel:0100000000${index + 1}">전화하기</a></li>`).join("")}</ul>`;
       break;
     case 3:
       page.innerHTML =
-        `<div class="eyebrow">LOCATION</div><h3>오시는 길</h3>
+        `${subtitle("LOCATION", "오시는 길")}
         <p class="preview-location-venue">${esc(invitationPreview.location.venue)}</p>
         <p class="preview-location-address">${esc(invitationPreview.location.address)}</p>
         <div class="preview-map" data-map-lat="${invitationPreview.location.lat}" data-map-lng="${invitationPreview.location.lng}" aria-label="${esc(invitationPreview.location.venue)} 위치 지도"></div>
         <a class="preview-map-link" href="https://map.naver.com/p/search/${encodeURIComponent(invitationPreview.location.address)}" target="_blank" rel="noopener noreferrer">지도에서 보기</a>
         <div class="preview-transit" aria-label="교통 안내">
-          <div class="preview-transit-item"><span class="preview-transit-icon" aria-hidden="true">지하철</span><div><strong>지하철</strong><p>[5호선] 광화문역 2번 출구 도보 3분<br>[1호선] 종각역 1번 출구 도보 8분</p></div></div>
-          <div class="preview-transit-item"><span class="preview-transit-icon" aria-hidden="true">버스</span><div><strong>버스</strong><p>광화문·종로1가 정류장 하차<br>간선 101, 160, 260, 270</p></div></div>
+          <div class="preview-transit-item"><span class="preview-transit-icon" aria-hidden="true"><svg viewBox="0 0 32 32" focusable="false"><path d="M10 4C7.25 4 5 6.25 5 9v12a6.012 6.012 0 003.531 5.469L6 29h2.344l2.031-2.031c.2.02.418.031.625.031h10c.207 0 .426-.012.625-.031L23.656 29H26l-2.531-2.531A6.012 6.012 0 0027 21V9c0-2.75-2.25-5-5-5zm0 2h12c1.32 0 2.438.828 2.844 2H7.156A2.992 2.992 0 0110 6zm-3 4h8v6H7zm10 0h8v6h-8zM7 18h18v3c0 2.219-1.781 4-4 4H11c-2.219 0-4-1.781-4-4zm3.5 2a1.5 1.5 0 100 3 1.5 1.5 0 000-3zm11 0a1.5 1.5 0 100 3 1.5 1.5 0 000-3z"></path></svg></span><div><strong>지하철</strong><p>[5호선] <b>광화문역</b> 2번 출구 도보 3분<br>[1호선] <b>종각역</b> 1번 출구 도보 8분</p></div></div>
+          <div class="preview-transit-item"><span class="preview-transit-icon" aria-hidden="true"><svg viewBox="0 0 32 32" focusable="false"><path d="M9 4C6.8 4 5 5.8 5 8v5H3v3h2v11c0 .55.45 1 1 1h3l.344-1h13.312L23 28h3c.55 0 1-.45 1-1V16h2v-3h-2V8c0-2.2-1.8-4-4-4zm0 2h14c1.117 0 2 .883 2 2H7c0-1.117.883-2 2-2zm-2 4h8v7H7zm10 0h8v7h-8zM7 19h18v6H7zm1 2v2h4v-2zm12 0v2h4v-2z"></path></svg></span><div><strong>버스</strong><p><b>광화문·종로1가 정류장</b> 하차<br>간선 101, 160, 260, 270</p></div></div>
+          <div class="preview-transit-item"><span class="preview-transit-icon" aria-hidden="true"><svg viewBox="0 0 24 24" focusable="false"><path d="M6 3h7a6 6 0 110 12H8v6H6V3zm2 2v8h5a4 4 0 100-8H8z"></path></svg></span><div><strong>주차안내</strong><p>건물 내 B3-B7 <b>2시간 무료주차</b><br>안내 데스크에서 <u>주차권</u> 수령</p></div></div>
         </div>`;
       break;
     case 4:
       page.innerHTML =
-        `<div class="eyebrow">ACCOUNT</div><h3>마음 전하실 곳</h3>
+        `${subtitle("ACCOUNT", "마음 전하실 곳")}
         <p class="preview-section-lead">참석이 어려운 분들을 위해 계좌번호를 안내드립니다.</p>
         <ul class="preview-rows preview-account-list">${names.map((name, index) => `<li><strong>${name} · 예금주</strong><span>예시은행 000-••••-000${index + 1}</span><button class="preview-inline-action" data-copy-account="예시은행 000-••••-000${index + 1}" type="button">계좌번호 복사</button></li>`).join("")}</ul>
         <p class="preview-section-note">계좌번호는 미리보기용 예시입니다.</p>`;
@@ -497,14 +504,14 @@ function renderPreviewContent() {
       break;
     case 5:
       page.innerHTML =
-        `<div class="eyebrow">GUESTBOOK</div><h3>축하의 마음을 남겨주세요</h3>
+        `${subtitle("GUESTBOOK", "축하의 마음을 남겨주세요")}
         <p class="preview-section-lead">두 분의 새로운 시작을 축복하는 따뜻한 마음을 남겨주세요.</p>
         <form class="preview-guestbook">
         <label>작성자<input name="author" maxlength="30" placeholder="이름을 입력해 주세요" required></label>
         <label>축하 메시지<textarea name="message" rows="3" maxlength="200" placeholder="축하 메시지를 남겨주세요" required></textarea></label>
         <button type="submit">축하 메시지 남기기</button>
       </form><p role="status" id="preview-guestbook-status">소중한 마음을 남겨주세요.</p>
-      <ul class="preview-rows" id="preview-guestbook-entries"></ul>`;
+      <ul class="preview-guestbook-entries" id="preview-guestbook-entries"></ul>`;
       configurePreviewGuestbook(page);
       break;
   }
@@ -529,8 +536,88 @@ function loadNaverMaps(clientId, callback) {
   document.head.appendChild(script);
 }
 
+function getNaverMapClientId() {
+  return (
+    window.NAVER_MAP_CLIENT_ID ||
+    document.documentElement.dataset.naverMapClientId ||
+    document.querySelector('meta[name="naver-map-client-id"]')?.content.trim()
+  );
+}
+
+function openAddressSearch() {
+  const body = modal.querySelector("#mbody");
+  modal.querySelector("#mtitle").textContent = "도로명 주소 검색";
+  body.innerHTML = `
+    <form class="address-search-form">
+      <label class="field">도로명 주소<input name="query" type="search" maxlength="180" placeholder="예: 서울 종로구 종로1길 50" autocomplete="street-address" required></label>
+      <button class="primary wide" type="submit">주소 검색</button>
+    </form>
+    <div class="address-search-results" role="status" aria-live="polite">도로명 주소를 검색해 주세요.</div>`;
+  modal.showModal();
+  const form = body.querySelector(".address-search-form");
+  const input = form.querySelector("input");
+  const results = body.querySelector(".address-search-results");
+  input.value = document.getElementById("preview-address")?.value || invitationPreview.location.address;
+  form.onsubmit = (event) => {
+    event.preventDefault();
+    searchRoadAddresses(input.value, results);
+  };
+  input.focus();
+}
+
+function searchRoadAddresses(query, results) {
+  const address = query.trim();
+  const clientId = getNaverMapClientId();
+  if (!address) {
+    results.textContent = "도로명 주소를 입력해 주세요.";
+    return;
+  }
+  if (!clientId) {
+    results.textContent = "네이버 지도 API 키를 연결해 주세요.";
+    return;
+  }
+  results.textContent = "주소를 검색하는 중입니다...";
+  loadNaverMaps(clientId, () => {
+    if (!window.naver?.maps?.Service) {
+      results.textContent = "네이버 주소 검색 API를 사용할 수 없습니다.";
+      return;
+    }
+    naver.maps.Service.geocode({ query: address }, (status, response) => {
+      const addresses = response?.v2?.addresses || [];
+      if (status !== naver.maps.Service.Status.OK || !addresses.length) {
+        results.textContent = "검색 결과가 없습니다. 도로명 주소를 다시 입력해 주세요.";
+        return;
+      }
+      results.innerHTML = addresses
+        .slice(0, 8)
+        .map(
+          (result, index) =>
+            `<button class="address-search-result" type="button" data-address-result="${index}"><strong>${esc(result.roadAddress || result.jibunAddress || result.address)}</strong><span>${esc(result.jibunAddress || result.roadAddress || "")}</span></button>`,
+        )
+        .join("");
+      results.querySelectorAll("[data-address-result]").forEach((button, index) => {
+        button.onclick = () => selectPreviewAddress(addresses[index]);
+      });
+    });
+  });
+}
+
+function selectPreviewAddress(result) {
+  const address = result.roadAddress || result.jibunAddress || result.address;
+  invitationPreview.location.address = address;
+  invitationPreview.location.lat = Number(result.y);
+  invitationPreview.location.lng = Number(result.x);
+  const addressInput = document.getElementById("preview-address");
+  if (addressInput) addressInput.value = address;
+  modal.close();
+  if (invitationPreview.page === 3) {
+    renderPreviewContent();
+    initializePreviewMap(document.getElementById("preview-page"));
+  }
+}
+
 function geocodePreviewAddress() {
-  const clientId = window.NAVER_MAP_CLIENT_ID || document.documentElement.dataset.naverMapClientId;
+  const clientId = getNaverMapClientId();
   const address = invitationPreview.location.address.trim();
   if (!address) {
     toast("주소를 입력해 주세요.");
@@ -566,8 +653,8 @@ function initializePreviewMap(page) {
   map.dataset.mapInitialized = "true";
   const lat = Number(map.dataset.mapLat) || 37.5716;
   const lng = Number(map.dataset.mapLng) || 126.9769;
-  const clientId = window.NAVER_MAP_CLIENT_ID || document.documentElement.dataset.naverMapClientId;
-  map.innerHTML = '<div class="preview-map-fallback" aria-hidden="true"><span class="preview-map-pin"></span><span class="preview-map-label">NAVER MAP</span></div>';
+  const clientId = getNaverMapClientId();
+  map.innerHTML = '<div class="preview-map-fallback" aria-hidden="true"><span class="preview-map-place preview-map-place--north">광화문</span><span class="preview-map-place preview-map-place--east">종로구청(임시)</span><span class="preview-map-place preview-map-place--west">정부서울청사</span><span class="preview-map-place preview-map-place--center">아펠가모</span><span class="preview-map-pin"></span><span class="preview-map-label">NAVER</span><div class="preview-map-navi"><span><b class="preview-map-navi-icon preview-map-navi-icon--naver">N</b>네이버 지도</span><span><b class="preview-map-navi-icon preview-map-navi-icon--kakao">K</b>카카오 내비</span><span><b class="preview-map-navi-icon preview-map-navi-icon--tmap">T</b>티맵</span></div></div>';
   if (!clientId) return;
 
   const renderMap = () => {
@@ -575,7 +662,18 @@ function initializePreviewMap(page) {
     map.innerHTML = "";
     const center = new naver.maps.LatLng(lat, lng);
     new naver.maps.Map(map, { center, zoom: 16, zoomControl: false, scaleControl: false });
-    new naver.maps.Marker({ position: center, map });
+    const marker = new naver.maps.Marker({ position: center, map });
+    const infoWindow = new naver.maps.InfoWindow({
+      content: `<div style="padding:10px;font-size:13px;">${esc(invitationPreview.location.address)}</div>`,
+    });
+    naver.maps.Event.addListener(marker, "click", () => {
+      if (infoWindow.getMap()) {
+        infoWindow.close();
+      } else {
+        infoWindow.open(map, marker);
+      }
+    });
+    map.insertAdjacentHTML("beforeend", '<div class="preview-map-navi preview-map-navi--live"><span><b class="preview-map-navi-icon preview-map-navi-icon--naver">N</b>네이버 지도</span><span><b class="preview-map-navi-icon preview-map-navi-icon--kakao">K</b>카카오 내비</span><span><b class="preview-map-navi-icon preview-map-navi-icon--tmap">T</b>티맵</span></div>');
   };
   if (window.naver?.maps) {
     renderMap();
@@ -627,6 +725,45 @@ function configurePreviewGallery(page) {
       renderPreviewContent();
     };
   });
+  const galleryGrid = page.querySelector(".preview-gallery-grid");
+  previewGalleryResizeObserver?.disconnect();
+  const syncGalleryRowHeight = () => {
+    if (!galleryGrid) return;
+    const columnWidth = (galleryGrid.getBoundingClientRect().width - 8) / 2;
+    galleryGrid.style.setProperty("--preview-gallery-row-height", `${Math.max(120, columnWidth * 0.71)}px`);
+  };
+  syncGalleryRowHeight();
+  if (galleryGrid && typeof ResizeObserver === "function") {
+    previewGalleryResizeObserver = new ResizeObserver(syncGalleryRowHeight);
+    previewGalleryResizeObserver.observe(galleryGrid);
+  }
+  const autoLoadTarget = page.querySelector(".preview-gallery-add");
+  const checkoutButton = document.getElementById("preview-checkout");
+  if (autoLoadTarget && checkoutButton) {
+    autoLoadTarget.style.height = `${checkoutButton.getBoundingClientRect().height}px`;
+  }
+  let autoLoadObserver;
+  const loadMorePreviewPhotos = () => {
+    if (invitationPreview.photoCursor >= previewPhotos.length || invitationPreview.photos.length >= maxPreviewPhotos) return;
+    autoLoadObserver?.disconnect();
+    const availableSlots = maxPreviewPhotos - invitationPreview.photos.length;
+    const nextPhotos = previewPhotos.slice(
+      invitationPreview.photoCursor,
+      invitationPreview.photoCursor + Math.min(2, availableSlots),
+    );
+    invitationPreview.photos.push(...nextPhotos.map((photo) => ({ ...photo })));
+    invitationPreview.photoCursor += nextPhotos.length;
+    renderPreviewContent();
+  };
+  if (autoLoadTarget) {
+    autoLoadObserver = new IntersectionObserver(
+      (entries) => {
+        if (entries.some((entry) => entry.isIntersecting)) loadMorePreviewPhotos();
+      },
+      { root: page, rootMargin: "180px 0px" },
+    );
+    autoLoadObserver.observe(autoLoadTarget);
+  }
   const uploadInput = page.querySelector(".preview-gallery-input");
   const uploadButton = page.querySelector("[data-preview-upload]");
   if (uploadButton) uploadButton.onclick = () => uploadInput.click();
@@ -713,9 +850,19 @@ function configurePreviewGuestbook(page) {
   const entries = page.querySelector("#preview-guestbook-entries");
   function renderEntries() {
     entries.innerHTML = invitationPreview.guestbook
-      .map(({ author, message }) => `<li><strong>${esc(author)}</strong><span>${esc(message)}</span></li>`)
+      .map(
+        ({ author, message, date }, index) =>
+          `<li class="preview-guestbook-entry"><div class="preview-guestbook-entry-meta"><span>${esc(date || "2026.12.07")}</span><button class="preview-guestbook-delete" type="button" data-guestbook-index="${index}" aria-label="${esc(author)}님의 방명록 삭제">×</button></div><strong>${esc(author)}</strong><p>${esc(message)}</p></li>`,
+      )
       .join("");
   }
+  entries.addEventListener("click", (event) => {
+    const button = event.target.closest("[data-guestbook-index]");
+    if (!button) return;
+    invitationPreview.guestbook.splice(Number(button.dataset.guestbookIndex), 1);
+    renderEntries();
+    page.querySelector("#preview-guestbook-status").textContent = "방명록이 삭제됐습니다.";
+  });
   page.querySelector("form").onsubmit = (event) => {
     event.preventDefault();
     const form = event.currentTarget;
@@ -726,7 +873,11 @@ function configurePreviewGuestbook(page) {
       status.textContent = "작성자와 축하 메시지를 입력해 주세요.";
       return;
     }
-    invitationPreview.guestbook.unshift({ author, message });
+    invitationPreview.guestbook.unshift({
+      author,
+      message,
+      date: new Date().toISOString().slice(0, 10).replaceAll("-", "."),
+    });
     form.reset();
     renderEntries();
     status.textContent = "미리보기 방명록에 메시지가 등록됐습니다.";
