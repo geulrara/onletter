@@ -103,6 +103,7 @@ dialog::backdrop { background: #1b2e2680; backdrop-filter: blur(4px); }
 .fields { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
 .preview-address-field { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: end; gap: 10px; margin-top: 10px; }
 .preview-address-field .field { min-width: 0; }
+.preview-address-field input:disabled { background: #f1f3eb; cursor: not-allowed; }
 .preview-address-field button { height: 42px; margin: 0 0 13px; white-space: nowrap; }
 .checks { font-size: 13px; line-height: 1.8; display: block; margin: 18px 0; }
 .toast { position: fixed; bottom: 25px; left: 50%; transform: translateX(-50%); background: #263d34; color: white; padding: 13px 24px; border-radius: 8px; z-index: 99; font-size: 14px; }
@@ -238,6 +239,7 @@ dialog::backdrop { background: #1b2e2680; backdrop-filter: blur(4px); }
 .preview-location-address { margin: 0 0 14px; color: color-mix(in srgb, var(--card-ink) 70%, transparent); }
 .preview-page--location .preview-map { position: relative; width: 100%; height: 238px; margin: 0; overflow: hidden; border: 0; border-radius: 0; background: #e8edf0; }
 .preview-map-fallback { position: absolute; inset: 0; background-color: #e7edf0; background-image: linear-gradient(28deg, transparent 42%, #ffffff 43%, #ffffff 47%, transparent 48%), linear-gradient(118deg, transparent 43%, #ffffff 44%, #ffffff 48%, transparent 49%), linear-gradient(90deg, transparent 49%, #d5e2c8 50%, #d5e2c8 53%, transparent 54%); background-size: 150px 100px, 180px 130px, 100% 100%; }
+.preview-map-static { display: block; width: 100%; height: 100%; object-fit: cover; }
 .preview-map-pin { position: absolute; top: 45%; left: 50%; width: 30px; height: 30px; border: 4px solid #fff; border-radius: 50% 50% 50% 0; background: #2f8df4; box-shadow: 0 2px 8px #0004; transform: rotate(-45deg); }
 .preview-map-pin::after { position: absolute; inset: 6px; border-radius: 50%; background: #fff; content: ""; }
 .preview-map-place { position: absolute; z-index: 1; padding: 2px 5px; border-radius: 3px; background: #ffffffaa; color: #737b80; font-size: 0.7rem; font-weight: 600; }
@@ -248,12 +250,14 @@ dialog::backdrop { background: #1b2e2680; backdrop-filter: blur(4px); }
 .preview-map-label { position: absolute; right: 10px; bottom: 39px; z-index: 2; color: #16a05d; font-size: 0.7rem; font-weight: 800; letter-spacing: 0.04em; }
 .preview-map-navi { position: absolute; right: 0; bottom: 0; left: 0; z-index: 3; display: grid; grid-template-columns: repeat(3, 1fr); min-height: 36px; align-items: center; background: #ffffffec; color: #333; font-size: 0.7rem; }
 .preview-map-navi span { display: flex; align-items: center; justify-content: center; gap: 5px; border-right: 1px solid #e1e1e1; }
-.preview-map-navi span:last-child { border-right: 0; }
+.preview-map-navi > a:last-child > span { border-right: 0; }
+.preview-page .preview-map-navi > a { display: flex; align-items: center; align-self: stretch; padding: 0; border: 0; border-radius: 0; background: transparent; color: inherit; }
+.preview-map-navi > a > span { width: 100%; }
+.preview-map-navi > a:focus-visible { outline: 2px solid currentColor; outline-offset: -2px; }
 .preview-map-navi-icon { display: grid; width: 15px; height: 15px; place-items: center; border-radius: 4px; color: white; font-size: 0.6rem; font-style: normal; }
 .preview-map-navi-icon--naver { background: #16a05d; }
 .preview-map-navi-icon--kakao { background: #ffd600; color: #1762c4; }
 .preview-map-navi-icon--tmap { background: #ef70d4; }
-.preview-map-link { display: block; margin: 10px 0 16px; padding: 9px 12px !important; border: 1px solid var(--card-border) !important; border-radius: 0 !important; background: var(--card-soft) !important; text-align: center; }
 .preview-transit { margin-top: 2px; text-align: left; }
 .preview-transit-item { display: grid; grid-template-columns: 38px 1fr; gap: 10px; padding: 15px 0; border-bottom: 1px solid var(--card-border); }
 .preview-transit-icon { display: grid; width: 36px; height: 36px; place-items: center; border-radius: 50%; background: var(--card-soft); color: var(--card-accent); font-size: 0.65rem; font-weight: 700; }

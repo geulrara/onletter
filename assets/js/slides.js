@@ -157,25 +157,151 @@ function show(title, html) {
 function layout(html) {
   return `<div class="workflow"><div class="preview-panel">${art(themes.get(current))}</div><div>${html}</div></div>`;
 }
-function checkout() {
+function paymentSessionKey(themeId) {
+  return `onletter-payment-${themeId}`;
+}
+
+async function callPaymentApi(path, body) {
+  const api = /^(localhost|127\.0\.0\.1)$/.test(location.hostname)
+    ? "http://127.0.0.1:8787"
+    : document.querySelector('meta[name="payment-api-url"]')?.content.trim();
+  if (!api) throw new Error("결제 서버가 아직 설정되지 않았습니다.");
+  const response = await fetch(`${api.replace(/\/$/, "")}/payments/${path}`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(body),
+    signal: AbortSignal.timeout(28000),
+  }).catch(() => {
+    throw new Error("결제 서버에 연결할 수 없습니다. 잠시 후 다시 시도해 주세요.");
+  });
+  const result = await response.json().catch(() => null);
+  if (!response.ok || !result) throw new Error(result?.error || "결제 요청을 처리하지 못했습니다.");
+  return result;
+}
+
+async function checkout() {
+  const themeId = current;
+  if (resumeCheckout(themeId)) return;
+  const draft = { names: invitationPreviewNames().join(" 그리고 "), address: invitationPreview.location.address };
+  const theme = themes.get(themeId);
   show(
     "결제하기",
     layout(
-      `<div class="flow-label">미리보기 완료 · 결제</div><h3>초대장 제작을 시작할까요?</h3><div class="summary">${themes.get(current).name}<b>${money(themes.get(current).price)}</b><br>결제 방식 <b>데모 결제</b></div><p class="notice">현재 체험 버전입니다. 실제 결제가 진행되지 않으며 카드나 계좌 정보를 수집하지 않습니다.</p><label class="checks"><input type="checkbox" id="payagree"> 체험 결제임을 확인하고 진행합니다.</label><button class="primary wide" id="demo-payment">${money(themes.get(current).price)} 데모 결제</button>`,
+      `<h3>${esc(theme.name)}</h3><p class="notice" id="checkout-status" role="status">결제 위젯을 불러오는 중입니다.</p><div id="payment-methods"></div><div id="payment-agreement"></div><button class="primary wide" type="button" id="request-payment" disabled>결제하기</button>`,
     ),
   );
-  document.getElementById("demo-payment").onclick = () => {
-    if (!document.getElementById("payagree").checked) {
-      toast("체험 결제 안내를 확인해주세요.");
-      return;
-    }
-    editor({ names: invitationPreviewNames().join(" 그리고 ") });
-  };
+  const status = document.getElementById("checkout-status");
+  const button = document.getElementById("request-payment");
+  try {
+    if (!window.TossPayments) throw new Error("토스페이먼츠 위젯을 불러오지 못했습니다. 새로고침해 주세요.");
+    const order = await callPaymentApi("orders", { themeId });
+    if (!button.isConnected || !modal.open) return;
+    const widgets = window.TossPayments(order.clientKey).widgets({ customerKey: window.TossPayments.ANONYMOUS });
+    await widgets.setAmount({ currency: "KRW", value: order.amount });
+    if (!button.isConnected || !modal.open) return;
+    await Promise.all([
+      widgets.renderPaymentMethods({ selector: "#payment-methods", variantKey: "DEFAULT" }),
+      widgets.renderAgreement({ selector: "#payment-agreement", variantKey: "AGREEMENT" }),
+    ]);
+    status.textContent = order.testMode ? "테스트 결제입니다. 실제로 청구되지 않습니다." : "";
+    button.textContent = `${money(order.amount)} 결제하기`;
+    button.disabled = false;
+    button.onclick = async () => {
+      button.disabled = true;
+      const success = new URL(location.pathname, location.origin);
+      success.searchParams.set("theme", themeId);
+      const failure = new URL(success);
+      success.searchParams.set("payment", "success");
+      failure.searchParams.set("payment", "fail");
+      try {
+        sessionStorage.setItem(paymentSessionKey(themeId), JSON.stringify({ orderId: order.orderId, token: order.token, draft }));
+        await widgets.requestPayment({
+          orderId: order.orderId,
+          orderName: order.orderName,
+          successUrl: success.href,
+          failUrl: failure.href,
+        });
+      } catch {
+        status.textContent = "결제 요청이 완료되지 않았습니다. 다시 시도해 주세요.";
+        button.disabled = false;
+      }
+    };
+  } catch (error) {
+    status.textContent = error.message || "결제 위젯을 열지 못했습니다.";
+  }
 }
-function editor(d = {}) {
+
+function resumeCheckout(themeId) {
+  const params = new URLSearchParams(location.search);
+  const outcome = params.get("payment");
+  const key = paymentSessionKey(themeId);
+  let session;
+  try {
+    session = JSON.parse(sessionStorage.getItem(key) || "null");
+  } catch {
+    sessionStorage.removeItem(key);
+  }
+  const cleanReturnUrl = () => {
+    const url = new URL(location.href);
+    for (const name of ["payment", "paymentKey", "orderId", "amount", "code", "message"]) {
+      url.searchParams.delete(name);
+    }
+    history.replaceState(null, "", url);
+  };
+  if (outcome === "fail") {
+    cleanReturnUrl();
+    if (session && !session.confirmation && params.get("orderId") === session.orderId) {
+      sessionStorage.removeItem(key);
+    }
+    show("결제 미완료", '<p role="status">결제가 완료되지 않았습니다. 미리보기에서 다시 시도할 수 있습니다.</p>');
+    return true;
+  }
+  if (outcome === "success") {
+    const orderId = params.get("orderId");
+    if (!session || orderId !== session.orderId) {
+      cleanReturnUrl();
+      show("결제 확인", '<p role="alert">이 브라우저에서 시작한 결제 정보를 찾지 못했습니다.</p>');
+      return true;
+    }
+    session.confirmation = { orderId, paymentKey: params.get("paymentKey"), amount: Number(params.get("amount")), token: session.token };
+    sessionStorage.setItem(key, JSON.stringify(session));
+    cleanReturnUrl();
+  }
+  if (!session?.confirmation) return;
+
+  const confirm = async () => {
+    show("결제 확인", '<p id="payment-result" role="status">결제 상태를 확인하고 있습니다.</p><button class="primary wide" type="button" id="retry-confirmation" hidden>다시 확인</button>');
+    const status = document.getElementById("payment-result");
+    const retry = document.getElementById("retry-confirmation");
+    try {
+      const result = await callPaymentApi("confirm", session.confirmation);
+      if (result.status === "DONE" && result.themeId === themeId && result.orderId === session.orderId) {
+        if (!status.isConnected || !modal.open) return;
+        current = themeId;
+        editId = null;
+        editor(session.draft, result.orderId);
+        return;
+      }
+      status.textContent = result.status === "WAITING_FOR_DEPOSIT"
+        ? "입금 대기 중입니다. 입금 후 결제 상태를 다시 확인해 주세요."
+        : "결제가 완료되지 않았습니다.";
+      if (result.status !== "WAITING_FOR_DEPOSIT") {
+        sessionStorage.removeItem(key);
+        return;
+      }
+    } catch (error) {
+      status.textContent = error.message || "결제 상태를 확인하지 못했습니다.";
+    }
+    retry.hidden = false;
+    retry.onclick = confirm;
+  };
+  confirm();
+  return true;
+}
+function editor(d = {}, paidOrderId = null) {
   show(
     "초대장 정보 입력",
-    `<div class="flow-label">${editId ? "초대장 수정" : "데모 결제 완료"} · ${themes.get(current).name}</div><form id="editor"><div class="fields"><label class="field">주인공 이름 *<input name="names" required maxlength="60" value="${esc(d.names || "")}" placeholder="예: 아름 그리고 다운"></label><label class="field">초대장 제목 *<input name="title" required maxlength="80" value="${esc(d.title || "")}" placeholder="예: 저희 결혼합니다"></label><label class="field">행사 날짜와 시간 *<input name="date" type="datetime-local" required value="${esc(d.date || "")}"></label><label class="field">행사 장소 *<input name="venue" required maxlength="100" value="${esc(d.venue || "")}" placeholder="예: 그랜드 하우스 가든홀"></label></div><label class="field">상세 주소<input name="address" maxlength="180" value="${esc(d.address || "")}" placeholder="찾아오실 주소를 입력해주세요"></label><label class="field">초대의 말 *<textarea name="message" required maxlength="1500" rows="4" placeholder="함께해 주시면 더없이 행복하겠습니다.">${esc(d.message || "")}</textarea></label><label class="checks"><input type="checkbox" required> 초대장 링크를 가진 사람이 입력한 내용을 볼 수 있음을 확인했습니다.</label><p class="notice">공유에 필요한 정보만 입력해주세요. 주민등록번호, 계좌번호 등 민감한 정보는 입력하지 마세요. 초대장 데이터는 행사 날짜 다음 날 00:00에 만료되며, 체험 링크 내용은 주소에 포함됩니다.</p><button class="primary wide" type="submit">초대장 완성하고 링크 발급</button></form>`,
+    `<div class="flow-label">${editId ? "초대장 수정" : "결제 완료"} · ${themes.get(current).name}</div><form id="editor"><div class="fields"><label class="field">주인공 이름 *<input name="names" required maxlength="60" value="${esc(d.names || "")}" placeholder="예: 아름 그리고 다운"></label><label class="field">초대장 제목 *<input name="title" required maxlength="80" value="${esc(d.title || "")}" placeholder="예: 저희 결혼합니다"></label><label class="field">행사 날짜와 시간 *<input name="date" type="datetime-local" required value="${esc(d.date || "")}"></label><label class="field">행사 장소 *<input name="venue" required maxlength="100" value="${esc(d.venue || "")}" placeholder="예: 그랜드 하우스 가든홀"></label></div><label class="field">상세 주소<input name="address" maxlength="180" value="${esc(d.address || "")}" placeholder="찾아오실 주소를 입력해주세요"></label><label class="field">초대의 말 *<textarea name="message" required maxlength="1500" rows="4" placeholder="함께해 주시면 더없이 행복하겠습니다.">${esc(d.message || "")}</textarea></label><label class="checks"><input type="checkbox" required> 초대장 링크를 가진 사람이 입력한 내용을 볼 수 있음을 확인했습니다.</label><p class="notice">공유에 필요한 정보만 입력해주세요. 주민등록번호, 계좌번호 등 민감한 정보는 입력하지 마세요. 초대장 데이터는 행사 날짜 다음 날 00:00에 만료되며, 체험 링크 내용은 주소에 포함됩니다.</p><button class="primary wide" type="submit">초대장 완성하고 링크 발급</button></form>`,
   );
   document.getElementById("editor").onsubmit = (e) => {
     e.preventDefault();
@@ -186,12 +312,13 @@ function editor(d = {}) {
       return;
     }
     d.theme = current;
-    d.id = editId || crypto.randomUUID();
+    d.id = editId || paidOrderId || crypto.randomUUID();
     d.expiresAt = expiresAt.toISOString();
     let list = JSON.parse(localStorage.getItem("onletter-invites") || "[]");
     list = list.filter((x) => x.id !== d.id);
     list.unshift(d);
     localStorage.setItem(invitationStorageKey, JSON.stringify(list));
+    if (paidOrderId) sessionStorage.removeItem(paymentSessionKey(d.theme));
     cleanExpiredInvitations();
     complete(d);
   };
@@ -487,7 +614,6 @@ function renderPreviewContent() {
         <p class="preview-location-venue">${esc(invitationPreview.location.venue)}</p>
         <p class="preview-location-address">${esc(invitationPreview.location.address)}</p>
         <div class="preview-map" data-map-lat="${invitationPreview.location.lat}" data-map-lng="${invitationPreview.location.lng}" aria-label="${esc(invitationPreview.location.venue)} 위치 지도"></div>
-        <a class="preview-map-link" href="https://map.naver.com/p/search/${encodeURIComponent(invitationPreview.location.address)}" target="_blank" rel="noopener noreferrer">지도에서 보기</a>
         <div class="preview-transit" aria-label="교통 안내">
           <div class="preview-transit-item"><span class="preview-transit-icon" aria-hidden="true"><svg viewBox="0 0 32 32" focusable="false"><path d="M10 4C7.25 4 5 6.25 5 9v12a6.012 6.012 0 003.531 5.469L6 29h2.344l2.031-2.031c.2.02.418.031.625.031h10c.207 0 .426-.012.625-.031L23.656 29H26l-2.531-2.531A6.012 6.012 0 0027 21V9c0-2.75-2.25-5-5-5zm0 2h12c1.32 0 2.438.828 2.844 2H7.156A2.992 2.992 0 0110 6zm-3 4h8v6H7zm10 0h8v6h-8zM7 18h18v3c0 2.219-1.781 4-4 4H11c-2.219 0-4-1.781-4-4zm3.5 2a1.5 1.5 0 100 3 1.5 1.5 0 000-3zm11 0a1.5 1.5 0 100 3 1.5 1.5 0 000-3z"></path></svg></span><div><strong>지하철</strong><p>[5호선] <b>광화문역</b> 2번 출구 도보 3분<br>[1호선] <b>종각역</b> 1번 출구 도보 8분</p></div></div>
           <div class="preview-transit-item"><span class="preview-transit-icon" aria-hidden="true"><svg viewBox="0 0 32 32" focusable="false"><path d="M9 4C6.8 4 5 5.8 5 8v5H3v3h2v11c0 .55.45 1 1 1h3l.344-1h13.312L23 28h3c.55 0 1-.45 1-1V16h2v-3h-2V8c0-2.2-1.8-4-4-4zm0 2h14c1.117 0 2 .883 2 2H7c0-1.117.883-2 2-2zm-2 4h8v7H7zm10 0h8v7h-8zM7 19h18v6H7zm1 2v2h4v-2zm12 0v2h4v-2z"></path></svg></span><div><strong>버스</strong><p><b>광화문·종로1가 정류장</b> 하차<br>간선 101, 160, 260, 270</p></div></div>
@@ -519,19 +645,34 @@ function renderPreviewContent() {
 }
 
 function loadNaverMaps(clientId, callback) {
-  if (window.naver?.maps) {
+  const waitForNaverService = (attempt = 0) => {
+    if (window.naver?.maps?.Service) {
+      callback();
+      return;
+    }
+    if (attempt >= 50) {
+      toast("네이버 주소 검색 API를 사용할 수 없습니다.");
+      return;
+    }
+    window.setTimeout(() => waitForNaverService(attempt + 1), 100);
+  };
+  if (window.naver?.maps?.Service) {
     callback();
     return;
   }
   const existing = document.querySelector("script[data-naver-maps]");
   if (existing) {
-    existing.addEventListener("load", callback, { once: true });
+    if (existing.dataset.loaded === "true") waitForNaverService();
+    else existing.addEventListener("load", () => waitForNaverService(), { once: true });
     return;
   }
   const script = document.createElement("script");
   script.dataset.naverMaps = "true";
   script.src = `https://oapi.map.naver.com/openapi/v3/maps.js?ncpKeyId=${encodeURIComponent(clientId)}&submodules=geocoder`;
-  script.onload = callback;
+  script.onload = () => {
+    script.dataset.loaded = "true";
+    waitForNaverService();
+  };
   script.onerror = () => toast("네이버 지도 API를 불러오지 못했습니다.");
   document.head.appendChild(script);
 }
@@ -541,6 +682,13 @@ function getNaverMapClientId() {
     window.NAVER_MAP_CLIENT_ID ||
     document.documentElement.dataset.naverMapClientId ||
     document.querySelector('meta[name="naver-map-client-id"]')?.content.trim()
+  );
+}
+
+function getNaverGeocodeProxyUrl() {
+  return (
+    window.NAVER_GEOCODE_PROXY_URL ||
+    document.querySelector('meta[name="naver-geocode-proxy-url"]')?.content.trim()
   );
 }
 
@@ -568,6 +716,7 @@ function openAddressSearch() {
 function searchRoadAddresses(query, results) {
   const address = query.trim();
   const clientId = getNaverMapClientId();
+  const proxyUrl = getNaverGeocodeProxyUrl();
   if (!address) {
     results.textContent = "도로명 주소를 입력해 주세요.";
     return;
@@ -577,6 +726,18 @@ function searchRoadAddresses(query, results) {
     return;
   }
   results.textContent = "주소를 검색하는 중입니다...";
+  if (proxyUrl) {
+    fetch(`${proxyUrl.replace(/\/$/, "")}/geocode?query=${encodeURIComponent(address)}`)
+      .then(async (response) => {
+        const payload = await response.json();
+        if (!response.ok) throw new Error(payload.error || "주소 검색에 실패했습니다.");
+        renderAddressResults(payload.addresses || [], results);
+      })
+      .catch((error) => {
+        results.textContent = error.message || "주소 검색에 실패했습니다.";
+      });
+    return;
+  }
   loadNaverMaps(clientId, () => {
     if (!window.naver?.maps?.Service) {
       results.textContent = "네이버 주소 검색 API를 사용할 수 없습니다.";
@@ -584,21 +745,33 @@ function searchRoadAddresses(query, results) {
     }
     naver.maps.Service.geocode({ query: address }, (status, response) => {
       const addresses = response?.v2?.addresses || [];
+      if (status === naver.maps.Service.Status.ERROR) {
+        results.textContent = "주소 검색 API 인증에 실패했습니다. 네이버 클라우드 콘솔에 현재 웹 서비스 URL을 등록해 주세요.";
+        return;
+      }
       if (status !== naver.maps.Service.Status.OK || !addresses.length) {
         results.textContent = "검색 결과가 없습니다. 도로명 주소를 다시 입력해 주세요.";
         return;
       }
-      results.innerHTML = addresses
-        .slice(0, 8)
-        .map(
-          (result, index) =>
-            `<button class="address-search-result" type="button" data-address-result="${index}"><strong>${esc(result.roadAddress || result.jibunAddress || result.address)}</strong><span>${esc(result.jibunAddress || result.roadAddress || "")}</span></button>`,
-        )
-        .join("");
-      results.querySelectorAll("[data-address-result]").forEach((button, index) => {
-        button.onclick = () => selectPreviewAddress(addresses[index]);
-      });
+      renderAddressResults(addresses, results);
     });
+  });
+}
+
+function renderAddressResults(addresses, results) {
+  if (!addresses.length) {
+    results.textContent = "검색 결과가 없습니다. 도로명 주소를 다시 입력해 주세요.";
+    return;
+  }
+  results.innerHTML = addresses
+    .slice(0, 8)
+    .map(
+      (result, index) =>
+        `<button class="address-search-result" type="button" data-address-result="${index}"><strong>${esc(result.roadAddress || result.jibunAddress || result.address)}</strong><span>${esc(result.jibunAddress || result.roadAddress || "")}</span></button>`,
+    )
+    .join("");
+  results.querySelectorAll("[data-address-result]").forEach((button, index) => {
+    button.onclick = () => selectPreviewAddress(addresses[index]);
   });
 }
 
@@ -608,12 +781,33 @@ function selectPreviewAddress(result) {
   invitationPreview.location.lat = Number(result.y);
   invitationPreview.location.lng = Number(result.x);
   const addressInput = document.getElementById("preview-address");
-  if (addressInput) addressInput.value = address;
+  if (addressInput) {
+    addressInput.value = address;
+    addressInput.disabled = true;
+    addressInput.setAttribute("aria-disabled", "true");
+  }
   modal.close();
   if (invitationPreview.page === 3) {
     renderPreviewContent();
     initializePreviewMap(document.getElementById("preview-page"));
   }
+}
+
+function buildStaticMapUrl(lat, lng, clientId) {
+  const params = new URLSearchParams({
+    crs: "EPSG:4326",
+    w: "1024",
+    h: "476",
+    center: `${lng},${lat}`,
+    level: "16",
+    maptype: "basic",
+    format: "png",
+    scale: "2",
+    lang: "ko",
+    markers: `type:d|size:mid|color:Blue|pos:${lng} ${lat}`,
+    "X-NCP-APIGW-API-KEY-ID": clientId,
+  });
+  return `https://maps.apigw.ntruss.com/map-static/v2/raster-cors?${params}`;
 }
 
 function geocodePreviewAddress() {
@@ -654,32 +848,25 @@ function initializePreviewMap(page) {
   const lat = Number(map.dataset.mapLat) || 37.5716;
   const lng = Number(map.dataset.mapLng) || 126.9769;
   const clientId = getNaverMapClientId();
-  map.innerHTML = '<div class="preview-map-fallback" aria-hidden="true"><span class="preview-map-place preview-map-place--north">광화문</span><span class="preview-map-place preview-map-place--east">종로구청(임시)</span><span class="preview-map-place preview-map-place--west">정부서울청사</span><span class="preview-map-place preview-map-place--center">아펠가모</span><span class="preview-map-pin"></span><span class="preview-map-label">NAVER</span><div class="preview-map-navi"><span><b class="preview-map-navi-icon preview-map-navi-icon--naver">N</b>네이버 지도</span><span><b class="preview-map-navi-icon preview-map-navi-icon--kakao">K</b>카카오 내비</span><span><b class="preview-map-navi-icon preview-map-navi-icon--tmap">T</b>티맵</span></div></div>';
-  if (!clientId) return;
-
-  const renderMap = () => {
-    if (!window.naver?.maps) return;
-    map.innerHTML = "";
-    const center = new naver.maps.LatLng(lat, lng);
-    new naver.maps.Map(map, { center, zoom: 16, zoomControl: false, scaleControl: false });
-    const marker = new naver.maps.Marker({ position: center, map });
-    const infoWindow = new naver.maps.InfoWindow({
-      content: `<div style="padding:10px;font-size:13px;">${esc(invitationPreview.location.address)}</div>`,
+  const staticMapUrl = clientId ? buildStaticMapUrl(lat, lng, clientId) : "";
+  map.innerHTML = `<div class="preview-map-fallback" aria-hidden="true">
+    ${staticMapUrl ? `<img class="preview-map-static" src="${staticMapUrl}" alt="${esc(invitationPreview.location.address)} 위치 지도">` : ""}
+    <span class="preview-map-place preview-map-place--center">${esc(invitationPreview.location.address)}</span>
+    <span class="preview-map-label">NAVER</span>
+    <div class="preview-map-navi">
+      <a href="https://map.naver.com/p/search/${encodeURIComponent(invitationPreview.location.address)}" target="_blank" rel="noopener noreferrer"><span><b class="preview-map-navi-icon preview-map-navi-icon--naver" aria-hidden="true">N</b>네이버 지도</span></a>
+      <a href="https://map.kakao.com/link/search/${encodeURIComponent(invitationPreview.location.address)}" target="_blank" rel="noopener noreferrer"><span><b class="preview-map-navi-icon preview-map-navi-icon--kakao" aria-hidden="true">K</b>카카오 내비</span></a>
+      <a href="tmap://search?name=${encodeURIComponent(invitationPreview.location.address)}"><span><b class="preview-map-navi-icon preview-map-navi-icon--tmap" aria-hidden="true">T</b>티맵</span></a>
+    </div>
+  </div>`;
+  const staticMap = map.querySelector(".preview-map-static");
+  if (staticMap) {
+    staticMap.addEventListener("error", () => {
+      staticMap.remove();
+      map.classList.add("preview-map-static-error");
     });
-    naver.maps.Event.addListener(marker, "click", () => {
-      if (infoWindow.getMap()) {
-        infoWindow.close();
-      } else {
-        infoWindow.open(map, marker);
-      }
-    });
-    map.insertAdjacentHTML("beforeend", '<div class="preview-map-navi preview-map-navi--live"><span><b class="preview-map-navi-icon preview-map-navi-icon--naver">N</b>네이버 지도</span><span><b class="preview-map-navi-icon preview-map-navi-icon--kakao">K</b>카카오 내비</span><span><b class="preview-map-navi-icon preview-map-navi-icon--tmap">T</b>티맵</span></div>');
-  };
-  if (window.naver?.maps) {
-    renderMap();
-    return;
   }
-  loadNaverMaps(clientId, renderMap);
+  if (!clientId) return;
 }
 
 function configurePreviewAccounts(page) {
@@ -1012,6 +1199,7 @@ async function initializeThemes() {
       return;
     }
     preview(Number(themeId));
+    resumeCheckout(Number(themeId));
     return;
   }
 

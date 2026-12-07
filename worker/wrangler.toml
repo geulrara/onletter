@@ -1,0 +1,15 @@
+name = "onletter-geocode"
+main = "index.js"
+compatibility_date = "2026-12-07"
+
+[[durable_objects.bindings]]
+name = "PAYMENT_ORDERS"
+class_name = "PaymentOrder"
+
+[[migrations]]
+tag = "payment-orders-v1"
+new_sqlite_classes = ["PaymentOrder"]
+
+[vars]
+NAVER_MAP_CLIENT_ID = "j402jxr6ns"
+ALLOWED_ORIGINS = "https://geulrara.github.io,https://onletter-geocode.workers.dev,http://127.0.0.1:3000,http://localhost:3000"

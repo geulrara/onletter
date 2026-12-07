@@ -15,9 +15,20 @@ const mimeTypes = {
 
 http
   .createServer((request, response) => {
-    let pathname = decodeURIComponent((request.url || "/").split("?")[0]);
+    let pathname;
+    try {
+      pathname = decodeURIComponent(new URL(request.url, "http://127.0.0.1").pathname);
+    } catch {
+      response.writeHead(400).end("Bad request");
+      return;
+    }
     if (pathname === "/") pathname = "/index.html";
-    const filePath = path.join(root, pathname);
+    const filePath = path.resolve(root, "." + pathname.replace(/\\/g, "/"));
+    const relativePath = path.relative(root, filePath).split(path.sep);
+    if (relativePath.some((part) => part.startsWith(".")) || relativePath[0].toLowerCase() === "worker") {
+      response.writeHead(404).end("Not found");
+      return;
+    }
     const contentType = mimeTypes[path.extname(filePath).toLowerCase()] || "application/octet-stream";
     fs.createReadStream(filePath)
       .on("open", () => response.writeHead(200, { "Content-Type": contentType }))
