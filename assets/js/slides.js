@@ -713,7 +713,7 @@ function openAddressSearch() {
   input.focus();
 }
 
-function searchRoadAddresses(query, results) {
+async function searchRoadAddresses(query, results) {
   const address = query.trim();
   const clientId = getNaverMapClientId();
   const proxyUrl = getNaverGeocodeProxyUrl();
@@ -721,21 +721,23 @@ function searchRoadAddresses(query, results) {
     results.textContent = "도로명 주소를 입력해 주세요.";
     return;
   }
-  if (!clientId) {
-    results.textContent = "네이버 지도 API 키를 연결해 주세요.";
-    return;
-  }
   results.textContent = "주소를 검색하는 중입니다...";
   if (proxyUrl) {
-    fetch(`${proxyUrl.replace(/\/$/, "")}/geocode?query=${encodeURIComponent(address)}`)
-      .then(async (response) => {
-        const payload = await response.json();
-        if (!response.ok) throw new Error(payload.error || "주소 검색에 실패했습니다.");
-        renderAddressResults(payload.addresses || [], results);
-      })
-      .catch((error) => {
-        results.textContent = error.message || "주소 검색에 실패했습니다.";
+    try {
+      const response = await fetch(`${proxyUrl.replace(/\/$/, "")}/geocode?query=${encodeURIComponent(address)}`, {
+        signal: AbortSignal.timeout(5000),
       });
+      if (response.ok) {
+        const payload = await response.json();
+        renderAddressResults(payload.addresses || [], results);
+        return;
+      }
+    } catch {
+      // Try the browser SDK when the geocoding proxy is unavailable.
+    }
+  }
+  if (!clientId) {
+    results.textContent = "네이버 주소 검색을 사용할 수 없습니다.";
     return;
   }
   loadNaverMaps(clientId, () => {
