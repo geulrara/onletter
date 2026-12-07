@@ -11,5 +11,5 @@ tag = "payment-orders-v1"
 new_sqlite_classes = ["PaymentOrder"]
 
 [vars]
-NAVER_MAP_CLIENT_ID = "j402jxr6ns"
+NAVER_MAP_CLIENT_ID = "38n9ovpy7t"
 ALLOWED_ORIGINS = "https://geulrara.github.io,https://onletter-geocode.workers.dev,http://127.0.0.1:3000,http://localhost:3000"

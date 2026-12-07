@@ -53,16 +53,23 @@ export default {
           "x-ncp-apigw-api-key-id": env.NAVER_MAP_CLIENT_ID,
           "x-ncp-apigw-api-key": env.NAVER_MAP_CLIENT_SECRET,
         },
+        signal: AbortSignal.timeout(4000),
       },
-    );
-    const payload = await response.json();
+    ).catch(() => null);
+    if (!response) {
+      return json({ error: "Naver Geocoding is unreachable." }, 502, origin, env);
+    }
     if (!response.ok) {
       return json({ error: "Naver Geocoding request failed.", status: response.status }, response.status, origin, env);
+    }
+    const payload = await response.json().catch(() => null);
+    if (!Array.isArray(payload?.addresses)) {
+      return json({ error: "Naver Geocoding returned an invalid response." }, 502, origin, env);
     }
 
     return json(
       {
-        addresses: (payload.addresses || []).slice(0, 8).map((address) => ({
+        addresses: payload.addresses.slice(0, 8).map((address) => ({
           roadAddress: address.roadAddress,
           jibunAddress: address.jibunAddress,
           address: address.address,
