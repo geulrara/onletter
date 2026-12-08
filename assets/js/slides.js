@@ -865,17 +865,19 @@ function initializePreviewMap(page) {
       const center = new maps.LatLng(lat, lng);
       const view = new maps.Map(canvas, { center, zoom: 16, scrollWheel: false });
       new maps.Marker({ map: view, position: center, title: address });
-      maps.Event.addListener(view, "tilesloaded", () => {
+      const showLoadedMap = () => {
         if (!map.isConnected) return;
-        // An empty tile layer can also emit tilesloaded after authentication fails.
-        const hasTiles = Array.from(canvas.querySelectorAll("[data-ntranid] img")).some(
+        const hasTiles = Array.from(canvas.querySelectorAll("img")).some(
           (image) => image.complete && image.naturalWidth >= 256 && image.naturalHeight >= 256,
         );
         if (!hasTiles) return;
         window.clearTimeout(timeout);
+        canvas.removeEventListener("load", showLoadedMap, true);
         fallback.hidden = true;
         canvas.classList.add("preview-map-sdk--ready");
-      });
+      };
+      canvas.addEventListener("load", showLoadedMap, true);
+      showLoadedMap();
     } catch {
       window.clearTimeout(timeout);
       canvas.remove();
