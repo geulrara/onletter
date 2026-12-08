@@ -859,11 +859,14 @@ function initializePreviewMap(page) {
     if (!map.isConnected || !window.naver?.maps?.Map) return;
     const canvas = document.createElement("div");
     canvas.className = "preview-map-sdk";
+    const viewport = document.createElement("div");
+    viewport.className = "preview-map-viewport";
+    canvas.append(viewport);
     map.append(canvas);
     try {
       const maps = window.naver.maps;
       const center = new maps.LatLng(lat, lng);
-      const view = new maps.Map(canvas, { center, zoom: 16, scrollWheel: false });
+      const view = new maps.Map(viewport, { center, zoom: 16, scrollWheel: false });
       new maps.Marker({ map: view, position: center, title: address });
       const showLoadedMap = () => {
         if (!map.isConnected) return;
