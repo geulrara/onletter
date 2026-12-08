@@ -238,16 +238,10 @@ dialog::backdrop { background: #1b2e2680; backdrop-filter: blur(4px); }
 .preview-location-venue { margin: 0 0 4px; font: 600 1.05rem "Noto Serif KR", serif; }
 .preview-location-address { margin: 0 0 14px; color: color-mix(in srgb, var(--card-ink) 70%, transparent); }
 .preview-page--location .preview-map { position: relative; width: 100%; height: 238px; margin: 0; overflow: hidden; border: 0; border-radius: 0; background: #e8edf0; }
-.preview-map-fallback { position: absolute; inset: 0; background-color: #e7edf0; background-image: linear-gradient(28deg, transparent 42%, #ffffff 43%, #ffffff 47%, transparent 48%), linear-gradient(118deg, transparent 43%, #ffffff 44%, #ffffff 48%, transparent 49%), linear-gradient(90deg, transparent 49%, #d5e2c8 50%, #d5e2c8 53%, transparent 54%); background-size: 150px 100px, 180px 130px, 100% 100%; }
-.preview-map-static { display: block; width: 100%; height: 100%; object-fit: cover; }
-.preview-map-pin { position: absolute; top: 45%; left: 50%; width: 30px; height: 30px; border: 4px solid #fff; border-radius: 50% 50% 50% 0; background: #2f8df4; box-shadow: 0 2px 8px #0004; transform: rotate(-45deg); }
-.preview-map-pin::after { position: absolute; inset: 6px; border-radius: 50%; background: #fff; content: ""; }
-.preview-map-place { position: absolute; z-index: 1; padding: 2px 5px; border-radius: 3px; background: #ffffffaa; color: #737b80; font-size: 0.7rem; font-weight: 600; }
-.preview-map-place--north { top: 20%; left: 48%; }
-.preview-map-place--east { top: 42%; right: 10%; }
-.preview-map-place--west { top: 44%; left: 8%; }
-.preview-map-place--center { top: 53%; left: 48%; color: #477b55; }
-.preview-map-label { position: absolute; right: 10px; bottom: 39px; z-index: 2; color: #16a05d; font-size: 0.7rem; font-weight: 800; letter-spacing: 0.04em; }
+.preview-map-fallback { position: absolute; inset: 0 0 36px; display: grid; place-items: center; padding: 16px; color: var(--card-ink); }
+.preview-map-fallback[hidden] { display: none; }
+.preview-map-sdk { position: absolute; inset: 0 0 36px; z-index: 2; opacity: 0; pointer-events: none; }
+.preview-map-sdk--ready { opacity: 1; pointer-events: auto; }
 .preview-map-navi { position: absolute; right: 0; bottom: 0; left: 0; z-index: 3; display: grid; grid-template-columns: repeat(3, 1fr); min-height: 36px; align-items: center; background: #ffffffec; color: #333; font-size: 0.7rem; }
 .preview-map-navi span { display: flex; align-items: center; justify-content: center; gap: 5px; border-right: 1px solid #e1e1e1; }
 .preview-map-navi > a:last-child > span { border-right: 0; }

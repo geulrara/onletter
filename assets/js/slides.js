@@ -459,8 +459,8 @@ function preview(id) {
     location: {
       venue: "아펠가모 광화문 B2 로스타뉴홀",
       address: "서울 종로구 종로1길 50",
-      lat: 37.5716,
-      lng: 126.9769,
+      lat: 37.5746798,
+      lng: 126.9791966,
     },
     guestbook: [],
   };
@@ -644,9 +644,9 @@ function renderPreviewContent() {
   if (invitationPreview.page === 3) initializePreviewMap(page);
 }
 
-function loadNaverMaps(clientId, callback) {
-  const waitForNaverService = (attempt = 0) => {
-    if (window.naver?.maps?.Service) {
+function loadNaverMaps(clientId, callback, required = "Service") {
+  const waitForNaverModule = (attempt = 0) => {
+    if (window.naver?.maps?.[required]) {
       callback();
       return;
     }
@@ -654,16 +654,16 @@ function loadNaverMaps(clientId, callback) {
       toast("네이버 주소 검색 API를 사용할 수 없습니다.");
       return;
     }
-    window.setTimeout(() => waitForNaverService(attempt + 1), 100);
+    window.setTimeout(() => waitForNaverModule(attempt + 1), 100);
   };
-  if (window.naver?.maps?.Service) {
+  if (window.naver?.maps?.[required]) {
     callback();
     return;
   }
   const existing = document.querySelector("script[data-naver-maps]");
   if (existing) {
-    if (existing.dataset.loaded === "true") waitForNaverService();
-    else existing.addEventListener("load", () => waitForNaverService(), { once: true });
+    if (existing.dataset.loaded === "true") waitForNaverModule();
+    else existing.addEventListener("load", () => waitForNaverModule(), { once: true });
     return;
   }
   const script = document.createElement("script");
@@ -671,7 +671,7 @@ function loadNaverMaps(clientId, callback) {
   script.src = `https://oapi.map.naver.com/openapi/v3/maps.js?ncpKeyId=${encodeURIComponent(clientId)}&submodules=geocoder`;
   script.onload = () => {
     script.dataset.loaded = "true";
-    waitForNaverService();
+    waitForNaverModule();
   };
   script.onerror = () => toast("네이버 지도 API를 불러오지 못했습니다.");
   document.head.appendChild(script);
@@ -779,9 +779,15 @@ function renderAddressResults(addresses, results) {
 
 function selectPreviewAddress(result) {
   const address = result.roadAddress || result.jibunAddress || result.address;
+  const lat = Number.parseFloat(result.y);
+  const lng = Number.parseFloat(result.x);
+  if (!address || !Number.isFinite(lat) || !Number.isFinite(lng)) {
+    toast("검색 결과에서 지도 좌표를 찾을 수 없습니다.");
+    return;
+  }
   invitationPreview.location.address = address;
-  invitationPreview.location.lat = Number(result.y);
-  invitationPreview.location.lng = Number(result.x);
+  invitationPreview.location.lat = lat;
+  invitationPreview.location.lng = lng;
   const addressInput = document.getElementById("preview-address");
   if (addressInput) {
     addressInput.value = address;
@@ -789,27 +795,7 @@ function selectPreviewAddress(result) {
     addressInput.setAttribute("aria-disabled", "true");
   }
   modal.close();
-  if (invitationPreview.page === 3) {
-    renderPreviewContent();
-    initializePreviewMap(document.getElementById("preview-page"));
-  }
-}
-
-function buildStaticMapUrl(lat, lng, clientId) {
-  const params = new URLSearchParams({
-    crs: "EPSG:4326",
-    w: "1024",
-    h: "476",
-    center: `${lng},${lat}`,
-    level: "16",
-    maptype: "basic",
-    format: "png",
-    scale: "2",
-    lang: "ko",
-    markers: `type:d|size:mid|color:Blue|pos:${lng} ${lat}`,
-    "X-NCP-APIGW-API-KEY-ID": clientId,
-  });
-  return `https://maps.apigw.ntruss.com/map-static/v2/raster-cors?${params}`;
+  if (invitationPreview.page === 3) renderPreviewContent();
 }
 
 function geocodePreviewAddress() {
@@ -847,28 +833,55 @@ function initializePreviewMap(page) {
   const map = page.querySelector(".preview-map");
   if (!map || map.dataset.mapInitialized) return;
   map.dataset.mapInitialized = "true";
-  const lat = Number(map.dataset.mapLat) || 37.5716;
-  const lng = Number(map.dataset.mapLng) || 126.9769;
+  const lat = Number(map.dataset.mapLat);
+  const lng = Number(map.dataset.mapLng);
+  const address = invitationPreview.location.address;
   const clientId = getNaverMapClientId();
-  const staticMapUrl = clientId ? buildStaticMapUrl(lat, lng, clientId) : "";
-  map.innerHTML = `<div class="preview-map-fallback" aria-hidden="true">
-    ${staticMapUrl ? `<img class="preview-map-static" src="${staticMapUrl}" alt="${esc(invitationPreview.location.address)} 위치 지도">` : ""}
-    <span class="preview-map-place preview-map-place--center">${esc(invitationPreview.location.address)}</span>
-    <span class="preview-map-label">NAVER</span>
+  const hasCoordinates = Number.isFinite(lat) && Number.isFinite(lng);
+  map.innerHTML = `<div class="preview-map-fallback" role="status"></div>
     <div class="preview-map-navi">
       <a href="https://map.naver.com/p/search/${encodeURIComponent(invitationPreview.location.address)}" target="_blank" rel="noopener noreferrer"><span><b class="preview-map-navi-icon preview-map-navi-icon--naver" aria-hidden="true">N</b>네이버 지도</span></a>
       <a href="https://map.kakao.com/link/search/${encodeURIComponent(invitationPreview.location.address)}" target="_blank" rel="noopener noreferrer"><span><b class="preview-map-navi-icon preview-map-navi-icon--kakao" aria-hidden="true">K</b>카카오 내비</span></a>
       <a href="tmap://search?name=${encodeURIComponent(invitationPreview.location.address)}"><span><b class="preview-map-navi-icon preview-map-navi-icon--tmap" aria-hidden="true">T</b>티맵</span></a>
-    </div>
-  </div>`;
-  const staticMap = map.querySelector(".preview-map-static");
-  if (staticMap) {
-    staticMap.addEventListener("error", () => {
-      staticMap.remove();
-      map.classList.add("preview-map-static-error");
-    });
+    </div>`;
+  const fallback = map.querySelector(".preview-map-fallback");
+  if (!hasCoordinates) {
+    fallback.textContent = "주소를 검색해 지도 위치를 선택해 주세요.";
+    return;
   }
-  if (!clientId) return;
+  const unavailable = () => {
+    fallback.textContent = "지도를 불러올 수 없습니다. 아래의 길찾기 링크를 이용해 주세요.";
+  };
+  if (!clientId) return unavailable();
+  fallback.textContent = "네이버 지도를 불러오는 중입니다.";
+  const timeout = window.setTimeout(unavailable, 6500);
+  loadNaverMaps(clientId, () => {
+    if (!map.isConnected || !window.naver?.maps?.Map) return;
+    const canvas = document.createElement("div");
+    canvas.className = "preview-map-sdk";
+    map.append(canvas);
+    try {
+      const maps = window.naver.maps;
+      const center = new maps.LatLng(lat, lng);
+      const view = new maps.Map(canvas, { center, zoom: 16, scrollWheel: false });
+      new maps.Marker({ map: view, position: center, title: address });
+      maps.Event.addListener(view, "tilesloaded", () => {
+        if (!map.isConnected) return;
+        // An empty tile layer can also emit tilesloaded after authentication fails.
+        const hasTiles = Array.from(canvas.querySelectorAll("[data-ntranid] img")).some(
+          (image) => image.complete && image.naturalWidth >= 256 && image.naturalHeight >= 256,
+        );
+        if (!hasTiles) return;
+        window.clearTimeout(timeout);
+        fallback.hidden = true;
+        canvas.classList.add("preview-map-sdk--ready");
+      });
+    } catch {
+      window.clearTimeout(timeout);
+      canvas.remove();
+      unavailable();
+    }
+  }, "Map");
 }
 
 function configurePreviewAccounts(page) {
