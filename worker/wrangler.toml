@@ -10,6 +10,20 @@ class_name = "PaymentOrder"
 tag = "payment-orders-v1"
 new_sqlite_classes = ["PaymentOrder"]
 
+[[durable_objects.bindings]]
+name = "INVITATIONS"
+class_name = "Invitation"
+
+[[migrations]]
+tag = "invitation-retention-v1"
+new_sqlite_classes = ["Invitation"]
+
 [vars]
 NAVER_MAP_CLIENT_ID = "38n9ovpy7t"
 ALLOWED_ORIGINS = "https://geulrara.github.io,https://onletter-geocode.workers.dev,http://127.0.0.1:3000,http://localhost:3000"
+ADMIN_LOGIN_ID = "geulrara"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "onletter"
+database_id = "09729c91-b3c9-4de8-8100-afefd9290e19"

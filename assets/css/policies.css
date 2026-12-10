@@ -1,0 +1,8 @@
+:root { color-scheme: light; font-family: system-ui, sans-serif; color: #263d34; background: #fff; }
+body { margin: 0; }
+main { max-width: 44rem; margin: auto; padding: clamp(1.25rem, 5vw, 3rem); line-height: 1.75; overflow-wrap: anywhere; }
+h1 { font-size: clamp(1.5rem, 4vw, 2rem); line-height: 1.4; }
+h2 { margin-top: 2rem; font-size: 1.125rem; }
+a { color: #345b47; text-underline-offset: 3px; }
+nav { padding: 0.5rem 1.25rem; background: #f0f4eb; border-radius: 8px; }
+ol, ul { padding-inline-start: 1.5rem; }

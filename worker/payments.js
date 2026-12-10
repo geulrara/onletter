@@ -1,4 +1,5 @@
 import catalog from "../assets/js/themes.json" with { type: "json" };
+import { currentUser } from "./auth.js";
 
 const orderIdPattern = /^[a-f0-9-]{36}$/;
 const paymentApi = "https://api.tosspayments.com/v1/payments";
@@ -18,12 +19,22 @@ export async function paymentRequest(request, env, path) {
   }
 
   if (path === "/payments/orders") {
+    const user = await currentUser(request, env);
+    if (body.product === "postcard-print") {
+      if (![100, 200, 300, 400, 500].includes(body.quantity)) {
+        return Response.json({ error: "제작 수량은 100장부터 500장까지 100장 단위로 선택해 주세요." }, { status: 400 });
+      }
+      return Response.json({ error: "실물 초대장 제작 결제는 아직 준비 중입니다." }, { status: 503 });
+    }
     const theme = catalog.find(({ id }) => id === body.themeId);
-    if (!theme) return Response.json({ error: "테마를 찾을 수 없습니다." }, { status: 400 });
+    const product = body.product === "postcard"
+      ? { product: "postcard", amount: 29000, orderName: "라인아트 웨딩 엽서 디지털 파일" }
+      : theme && { themeId: theme.id, amount: theme.price, orderName: theme.name };
+    if (!product) return Response.json({ error: "상품을 찾을 수 없습니다." }, { status: 400 });
     const orderId = crypto.randomUUID();
-    return env.PAYMENT_ORDERS.getByName(orderId).fetch("https://order.internal/create", {
+      return env.PAYMENT_ORDERS.getByName(orderId).fetch("https://order.internal/create", {
       method: "POST",
-      body: JSON.stringify({ orderId, themeId: theme.id, amount: theme.price, orderName: theme.name }),
+        body: JSON.stringify({ orderId, ownerId: user?.id || null, customerName: body.customerName || "", customerPhone: body.customerPhone || "", shippingAddress: body.shippingAddress || "", ...product }),
     });
   }
 
@@ -44,7 +55,14 @@ export class PaymentOrder {
 
   async fetch(request) {
     const body = await request.json();
-    if (new URL(request.url).pathname === "/create") {
+    const path = new URL(request.url).pathname;
+    if (path === "/invitation") {
+      const order = await this.state.storage.get("order");
+      const allowed = order?.status === "DONE" && Number.isInteger(order.themeId) &&
+        order.themeId === body.themeId && order.token === body.token;
+      return new Response(null, { status: allowed ? 204 : 403 });
+    }
+    if (path === "/create") {
       const token = crypto.randomUUID();
       await this.state.storage.put("order", { ...body, token });
       return Response.json({
@@ -66,7 +84,9 @@ export class PaymentOrder {
         return Response.json({ error: "결제 정보가 주문과 일치하지 않습니다." }, { status: 400 });
       }
 
-      const result = () => Response.json({ orderId: order.orderId, themeId: order.themeId, status: order.status });
+      const result = () => Response.json({
+        orderId: order.orderId, themeId: order.themeId, product: order.product, status: order.status,
+      });
       if (order.status === "DONE") return result();
       const headers = { Authorization: "Basic " + btoa(this.env.TOSS_SECRET_KEY + ":"), "Content-Type": "application/json" };
       const lookup = () => fetch(`${paymentApi}/orders/${order.orderId}`, { headers, signal: AbortSignal.timeout(7000) });
@@ -98,6 +118,9 @@ export class PaymentOrder {
         order.status = payment.status;
         order.paymentKey = paymentKey;
         await this.state.storage.put("order", order);
+        if (this.env.DB && order.product === "postcard-print" && order.status === "DONE") {
+          await this.env.DB.prepare("INSERT OR REPLACE INTO orders (id, owner_id, product, amount, status, customer_name, customer_phone, shipping_address) VALUES (?, ?, ?, ?, ?, ?, ?, ?)").bind(order.orderId, order.ownerId || null, order.product, order.amount, "PAYMENT_COMPLETE", order.customerName || "", order.customerPhone || "", order.shippingAddress || "").run();
+        }
         return result();
       } catch {
         return Response.json({ error: "결제 승인 응답을 받지 못했습니다. 다시 확인해 주세요." }, { status: 502 });

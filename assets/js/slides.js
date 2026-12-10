@@ -97,17 +97,14 @@ function renderStandardOpening({ theme, data, heading, names }) {
     <p>${esc(data.opening.date)}</p>`;
 }
 function renderHeroThemes() {
-  const bestMount = document.getElementById("hero-best-theme");
   const newMount = document.getElementById("hero-new-theme");
-  if (!bestMount || !newMount) return;
+  if (!newMount) return;
 
   const tagged = (tag) => (theme) => String(theme.tag || "").trim().toUpperCase() === tag;
-  const bestTheme = Array.from(themes.values()).find(tagged("BEST"));
   const newThemes = Array.from(themes.values())
     .filter(tagged("NEW"))
     .sort((a, b) => Number(b.id) - Number(a.id));
 
-  bestMount.innerHTML = bestTheme ? art(bestTheme) : "";
   if (!newThemes.length) {
     newMount.hidden = true;
     return;
@@ -279,7 +276,7 @@ function resumeCheckout(themeId) {
         if (!status.isConnected || !modal.open) return;
         current = themeId;
         editId = null;
-        editor(session.draft, result.orderId);
+        editor(session.draft, result.orderId, session.token);
         return;
       }
       status.textContent = result.status === "WAITING_FOR_DEPOSIT"
@@ -298,22 +295,61 @@ function resumeCheckout(themeId) {
   confirm();
   return true;
 }
-function editor(d = {}, paidOrderId = null) {
+async function invitationApi(action, body) {
+  const api = /^(localhost|127\.0\.0\.1)$/.test(location.hostname)
+    ? "http://127.0.0.1:8787"
+    : document.querySelector('meta[name="payment-api-url"]')?.content.trim();
+  const response = await fetch(`${api.replace(/\/$/, "")}/invitations/${action}`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(body),
+    signal: AbortSignal.timeout(10000),
+    cache: "no-store",
+  });
+  if (response.status === 404 && action === "read") return null;
+  if (!response.ok) throw new Error("초대장을 저장하거나 불러오지 못했습니다.");
+  return response.json();
+}
+
+function editor(d = {}, paidOrderId = null, paymentToken = null) {
+  const id = editId || paidOrderId || crypto.randomUUID();
+  const action = d.editSecret ? "update" : "create";
+  const secret = d.editSecret || crypto.randomUUID();
+  const theme = current;
+  const legacy = !paidOrderId && !d.editSecret;
   show(
     "초대장 정보 입력",
-    `<div class="flow-label">${editId ? "초대장 수정" : "결제 완료"} · ${themes.get(current).name}</div><form id="editor"><div class="fields"><label class="field">주인공 이름 *<input name="names" required maxlength="60" value="${esc(d.names || "")}" placeholder="예: 아름 그리고 다운"></label><label class="field">초대장 제목 *<input name="title" required maxlength="80" value="${esc(d.title || "")}" placeholder="예: 저희 결혼합니다"></label><label class="field">행사 날짜와 시간 *<input name="date" type="datetime-local" required value="${esc(d.date || "")}"></label><label class="field">행사 장소 *<input name="venue" required maxlength="100" value="${esc(d.venue || "")}" placeholder="예: 그랜드 하우스 가든홀"></label></div><label class="field">상세 주소<input name="address" maxlength="180" value="${esc(d.address || "")}" placeholder="찾아오실 주소를 입력해주세요"></label><label class="field">초대의 말 *<textarea name="message" required maxlength="1500" rows="4" placeholder="함께해 주시면 더없이 행복하겠습니다.">${esc(d.message || "")}</textarea></label><label class="checks"><input type="checkbox" required> 초대장 링크를 가진 사람이 입력한 내용을 볼 수 있음을 확인했습니다.</label><p class="notice">공유에 필요한 정보만 입력해주세요. 주민등록번호, 계좌번호 등 민감한 정보는 입력하지 마세요. 초대장 데이터는 행사 날짜 다음 날 00:00에 만료되며, 체험 링크 내용은 주소에 포함됩니다.</p><button class="primary wide" type="submit">초대장 완성하고 링크 발급</button></form>`,
+    `<div class="flow-label">${editId ? "초대장 수정" : "결제 완료"} · ${themes.get(current).name}</div><form id="editor"><div class="fields"><label class="field">주인공 이름 *<input name="names" required maxlength="60" value="${esc(d.names || "")}" placeholder="예: 아름 그리고 다운"></label><label class="field">초대장 제목 *<input name="title" required maxlength="80" value="${esc(d.title || "")}" placeholder="예: 저희 결혼합니다"></label><label class="field">행사 날짜와 시간 *<input name="date" type="datetime-local" required value="${esc(d.date || "")}"></label><label class="field">행사 장소 *<input name="venue" required maxlength="100" value="${esc(d.venue || "")}" placeholder="예: 그랜드 하우스 가든홀"></label></div><label class="field">상세 주소<input name="address" maxlength="180" value="${esc(d.address || "")}" placeholder="찾아오실 주소를 입력해주세요"></label><label class="field">초대의 말 *<textarea name="message" required maxlength="1500" rows="4" placeholder="함께해 주시면 더없이 행복하겠습니다.">${esc(d.message || "")}</textarea></label><label class="checks"><input type="checkbox" required> 초대장 링크를 가진 사람이 입력한 내용을 볼 수 있음을 확인했습니다.</label><p class="notice">공유에 필요한 정보만 입력해주세요. 주민등록번호, 계좌번호 등 민감한 정보는 입력하지 마세요. 초대장은 한국 시간 기준 입력한 행사 시각에 공개가 종료되고, 다음 날 00:00에 제작 정보가 파기됩니다.</p><button class="primary wide" type="submit">초대장 완성하고 링크 발급</button></form>`,
   );
-  document.getElementById("editor").onsubmit = (e) => {
+  document.getElementById("editor").onsubmit = async (e) => {
     e.preventDefault();
     const d = Object.fromEntries(new FormData(e.target));
-    const expiresAt = invitationExpiry(d.date);
-    if (!expiresAt) {
-      toast("행사 날짜를 확인해 주세요.");
+    const eventAt = Date.parse(`${d.date}:00+09:00`);
+    if (!Number.isFinite(eventAt) || eventAt <= Date.now()) {
+      toast("현재보다 늦은 행사 날짜와 시간을 입력해 주세요.");
       return;
     }
-    d.theme = current;
-    d.id = editId || paidOrderId || crypto.randomUUID();
-    d.expiresAt = expiresAt.toISOString();
+    d.theme = theme;
+    d.category = themes.get(theme)?.cat === "baby" ? "birthday" : themes.get(theme)?.cat === "party" ? "gathering" : "wedding";
+    d.owner = sessionStorage.getItem("onletter-user") || "guest";
+    const publishedAt = new Date().toISOString().slice(0, 16).replace("T", "_").replace(":", "-");
+    d.publishedAt = d.publishedAt || publishedAt;
+    d.publishedPath = `user/${d.category}/${d.publishedAt}/?id=${id}`;
+    d.sourcePath = `user/${d.category}/${d.publishedAt}/index.html`;
+    const submit = e.submitter || e.target.querySelector('[type="submit"]');
+    submit.disabled = true;
+    try {
+      d.expiresAt = legacy
+        ? invitationExpiry(d.date).toISOString()
+        : (await invitationApi(action, { id, secret, paymentToken, invitation: d })).expiresAt;
+    } catch {
+      toast("초대장을 발급하지 못했습니다. 잠시 후 다시 시도해 주세요.");
+      return;
+    } finally {
+      submit.disabled = false;
+    }
+    d.id = id;
+    if (!legacy) d.editSecret = secret;
     let list = JSON.parse(localStorage.getItem("onletter-invites") || "[]");
     list = list.filter((x) => x.id !== d.id);
     list.unshift(d);
@@ -324,8 +360,14 @@ function editor(d = {}, paidOrderId = null) {
   };
 }
 function link(d) {
+  if (d.publishedPath) {
+    const api = /^(localhost|127\.0\.0\.1)$/.test(location.hostname)
+      ? "http://127.0.0.1:8787"
+      : document.querySelector('meta[name="payment-api-url"]')?.content.trim();
+    if (api) return `${api.replace(/\/$/, "")}/${d.publishedPath}`;
+  }
   const url = new URL(document.getElementById("theme-preview") ? "./index.html" : location.pathname, location.href);
-  url.hash = "invite=" + btoa(unescape(encodeURIComponent(JSON.stringify(d))));
+  url.hash = d.editSecret ? "invitation=" + d.id : "invite=" + btoa(unescape(encodeURIComponent(JSON.stringify(d))));
   return url.href;
 }
 function complete(d) {
@@ -334,9 +376,10 @@ function complete(d) {
     if (expiresAt) d.expiresAt = expiresAt.toISOString();
   }
   const url = link(d);
+  const publicPath = d.publishedPath || "user/wedding/YYYY-MM-DD_HH-mm/index.html";
   show(
     "초대장이 완성되었어요",
-    `<div class="invite-complete"><div class="flower">❧</div><h2>이제, 마음을 전할 시간.</h2><p class="desc">${esc(d.names)}님의 체험 초대장이 준비됐어요.</p><div class="linkbox">${esc(url.slice(0, 95))}…</div><div class="share-actions"><button class="primary" id="copy">링크 복사</button><a class="outline" href="${esc(url)}" target="_blank" rel="noopener">초대장 열기</a></div><p class="notice">행사 날짜 다음 날 00:00 이후 초대장 링크가 만료됩니다.<br>내 초대장에서 만료 전까지 수정할 수 있어요.</p></div>`,
+    `<div class="invite-complete"><div class="flower">❧</div><h2>이제, 마음을 전할 시간.</h2><p class="desc">${esc(d.names)}님의 체험 초대장이 준비됐어요.</p><div class="linkbox">${esc(url.slice(0, 95))}…</div><div class="share-actions"><button class="primary" id="copy">링크 복사</button><a class="outline" href="${esc(url)}" target="_blank" rel="noopener">초대장 열기</a></div><p class="notice">초대장은 설정된 공개 종료 시각 이후 열 수 없습니다.<br>내 초대장에서 만료 전까지 수정할 수 있어요.</p></div>`,
   );
   document.getElementById("copy").onclick = () =>
     navigator.clipboard
@@ -350,6 +393,10 @@ function complete(d) {
       });
 }
 function myInvites() {
+  if (!sessionStorage.getItem("onletter-user")) {
+    location.assign("./account/");
+    return;
+  }
   cleanExpiredInvitations();
   const list = JSON.parse(localStorage.getItem(invitationStorageKey) || "[]");
   show(
@@ -381,14 +428,23 @@ function toast(s) {
 function showExpiredInvitation() {
   document.title = "초대장이 만료되었습니다 — 온레터";
   document.getElementById("app").innerHTML =
-    '<article class="guest"><div class="eyebrow">ON LETTER</div><h1>초대장이 만료되었습니다</h1><p>행사 날짜 다음 날부터는 이 초대장을 볼 수 없습니다.</p><a class="outline" href="./index.html#themes">온레터 메인으로</a></article>';
+    '<article class="guest"><div class="eyebrow">ON LETTER</div><h1>초대장이 만료되었습니다</h1><p>공개 기간이 끝났거나 이 초대장을 찾을 수 없습니다.</p><a class="outline" href="./index.html#themes">온레터 메인으로</a></article>';
 }
-function guest() {
+async function guest() {
   if (guestExpiryTimer !== null) window.clearTimeout(guestExpiryTimer);
   guestExpiryTimer = null;
-  if (!location.hash.startsWith("#invite=")) return;
+  const hash = location.hash;
+  const published = hash.startsWith("#invitation=");
+  if (!published && !hash.startsWith("#invite=")) return;
   try {
-    const d = JSON.parse(decodeURIComponent(escape(atob(location.hash.slice(8)))));
+    const d = published
+      ? await invitationApi("read", { id: hash.slice(12) })
+      : JSON.parse(decodeURIComponent(escape(atob(hash.slice(8)))));
+    if (location.hash !== hash) return;
+    if (!d) {
+      showExpiredInvitation();
+      return;
+    }
     if (!themes.get(d.theme) || !d.names || !d.title) throw Error();
     const expiresAt = invitationExpiresAt(d);
     if (expiresAt && expiresAt.getTime() <= Date.now()) {
@@ -397,9 +453,17 @@ function guest() {
     }
     if (expiresAt) {
       const delay = Math.min(maximumTimerDelay, Math.max(0, expiresAt.getTime() - Date.now()));
-      guestExpiryTimer = window.setTimeout(guest, delay);
+      guestExpiryTimer = window.setTimeout(() => {
+        if (expiresAt.getTime() <= Date.now()) showExpiredInvitation();
+        else guest();
+      }, delay);
     }
     document.title = d.names + "님의 초대장";
+    const restorePath = sessionStorage.getItem("onletter-public-path");
+    if (restorePath) {
+      sessionStorage.removeItem("onletter-public-path");
+      history.replaceState({}, "", restorePath);
+    }
     document.getElementById("app").innerHTML =
       `<article class="guest${d.theme === 3 ? " guest-night" : ""}"><div class="eyebrow">YOU ARE INVITED</div><div class="flower">${themes.get(d.theme).flower || "♡"}</div><h1>${esc(d.title)}</h1><h2>${esc(d.names)}</h2><p>${esc(d.date.replace("T", " "))}<br>${esc(d.venue)}</p><section><p>${esc(d.message)}</p></section><section><h3>오시는 길</h3><p>${esc(d.venue)}<br>${esc(d.address)}</p>${d.address ? `<a class="outline" target="_blank" rel="noopener" href="https://map.naver.com/p/search/${encodeURIComponent(d.address)}">지도에서 보기</a>` : ""}</section><p class="notice">온레터 · 체험 초대장</p></article>`;
   } catch (error) {
@@ -465,6 +529,7 @@ function preview(id) {
     guestbook: [],
   };
   const theme = themes.get(id);
+  document.getElementById("preview-title").textContent = theme.name;
   document.title = `${theme.name} 미리보기 — 온레터`;
   document.getElementById("theme-preview").innerHTML = `
     <div class="preview-workspace">
@@ -611,8 +676,10 @@ function renderPreviewContent() {
     case 3:
       page.innerHTML =
         `${subtitle("LOCATION", "오시는 길")}
-        <p class="preview-location-venue">${esc(invitationPreview.location.venue)}</p>
-        <p class="preview-location-address">${esc(invitationPreview.location.address)}</p>
+        <div class="preview-location-details">
+          <p class="preview-location-venue">${esc(invitationPreview.location.venue)}</p>
+          <p class="preview-location-address">${esc(invitationPreview.location.address)}</p>
+        </div>
         <div class="preview-map" data-map-lat="${invitationPreview.location.lat}" data-map-lng="${invitationPreview.location.lng}" aria-label="${esc(invitationPreview.location.venue)} 위치 지도"></div>
         <div class="preview-transit" aria-label="교통 안내">
           <div class="preview-transit-item"><span class="preview-transit-icon" aria-hidden="true"><svg viewBox="0 0 32 32" focusable="false"><path d="M10 4C7.25 4 5 6.25 5 9v12a6.012 6.012 0 003.531 5.469L6 29h2.344l2.031-2.031c.2.02.418.031.625.031h10c.207 0 .426-.012.625-.031L23.656 29H26l-2.531-2.531A6.012 6.012 0 0027 21V9c0-2.75-2.25-5-5-5zm0 2h12c1.32 0 2.438.828 2.844 2H7.156A2.992 2.992 0 0110 6zm-3 4h8v6H7zm10 0h8v6h-8zM7 18h18v3c0 2.219-1.781 4-4 4H11c-2.219 0-4-1.781-4-4zm3.5 2a1.5 1.5 0 100 3 1.5 1.5 0 000-3zm11 0a1.5 1.5 0 100 3 1.5 1.5 0 000-3z"></path></svg></span><div><strong>지하철</strong><p>[5호선] <b>광화문역</b> 2번 출구 도보 3분<br>[1호선] <b>종각역</b> 1번 출구 도보 8분</p></div></div>
@@ -693,11 +760,16 @@ function getNaverGeocodeProxyUrl() {
 }
 
 function openAddressSearch() {
+  const address = document.getElementById("preview-address")?.value || invitationPreview.location.address;
+  openRoadAddressSearch(address, selectPreviewAddress);
+}
+
+function openRoadAddressSearch(initialAddress, onSelect) {
   const body = modal.querySelector("#mbody");
   modal.querySelector("#mtitle").textContent = "도로명 주소 검색";
   body.innerHTML = `
     <form class="address-search-form">
-      <label class="field">도로명 주소<input name="query" type="search" maxlength="180" placeholder="예: 서울 종로구 종로1길 50" autocomplete="street-address" required></label>
+      <label class="field">도로명 주소<input name="query" type="search" maxlength="180" placeholder="예: &quot;종로1길 50&quot;" autocomplete="street-address" required></label>
       <button class="primary wide" type="submit">주소 검색</button>
     </form>
     <div class="address-search-results" role="status" aria-live="polite">도로명 주소를 검색해 주세요.</div>`;
@@ -705,15 +777,15 @@ function openAddressSearch() {
   const form = body.querySelector(".address-search-form");
   const input = form.querySelector("input");
   const results = body.querySelector(".address-search-results");
-  input.value = document.getElementById("preview-address")?.value || invitationPreview.location.address;
+  input.value = initialAddress;
   form.onsubmit = (event) => {
     event.preventDefault();
-    searchRoadAddresses(input.value, results);
+    searchRoadAddresses(input.value, results, onSelect);
   };
   input.focus();
 }
 
-async function searchRoadAddresses(query, results) {
+async function searchRoadAddresses(query, results, onSelect) {
   const address = query.trim();
   const clientId = getNaverMapClientId();
   const proxyUrl = getNaverGeocodeProxyUrl();
@@ -729,7 +801,7 @@ async function searchRoadAddresses(query, results) {
       });
       if (response.ok) {
         const payload = await response.json();
-        renderAddressResults(payload.addresses || [], results);
+        renderAddressResults(payload.addresses || [], results, onSelect);
         return;
       }
     } catch {
@@ -755,12 +827,12 @@ async function searchRoadAddresses(query, results) {
         results.textContent = "검색 결과가 없습니다. 도로명 주소를 다시 입력해 주세요.";
         return;
       }
-      renderAddressResults(addresses, results);
+      renderAddressResults(addresses, results, onSelect);
     });
   });
 }
 
-function renderAddressResults(addresses, results) {
+function renderAddressResults(addresses, results, onSelect) {
   if (!addresses.length) {
     results.textContent = "검색 결과가 없습니다. 도로명 주소를 다시 입력해 주세요.";
     return;
@@ -773,7 +845,7 @@ function renderAddressResults(addresses, results) {
     )
     .join("");
   results.querySelectorAll("[data-address-result]").forEach((button, index) => {
-    button.onclick = () => selectPreviewAddress(addresses[index]);
+    button.onclick = () => onSelect(addresses[index]);
   });
 }
 
@@ -1208,7 +1280,17 @@ async function initializeThemes() {
 
   cleanExpiredInvitations();
   document.getElementById("close-modal").onclick = () => modal.close();
-  document.getElementById("my-invites").onclick = myInvites;
+  const myInvitesButton = document.getElementById("my-invites");
+  const headerActions = document.createElement("div");
+  headerActions.className = "header-actions";
+  myInvitesButton.before(headerActions);
+  headerActions.append(myInvitesButton);
+  const loginButton = document.createElement("a");
+  loginButton.className = "outline account-login";
+  loginButton.href = "./account/";
+  loginButton.textContent = sessionStorage.getItem("onletter-user") ? "계정" : "로그인";
+  headerActions.prepend(loginButton);
+  myInvitesButton.onclick = myInvites;
   modal.addEventListener("click", (event) => {
     if (event.target === modal) modal.close();
   });
@@ -1234,6 +1316,11 @@ async function initializeThemes() {
   );
   document.getElementById("browse-themes").onclick = () =>
     document.getElementById("themes").scrollIntoView({ behavior: "smooth" });
+  document.getElementById("browse-postcards").onclick = () => {
+    const postcards = document.getElementById("postcards");
+    history.replaceState(null, "", "#postcards");
+    postcards.scrollIntoView({ behavior: "smooth" });
+  };
   cards.addEventListener("click", (event) => {
     const heart = event.target.closest("[data-favorite-theme]");
     if (heart) {
@@ -1257,7 +1344,7 @@ async function initializeThemes() {
   initializeStickyTabs();
   guest();
   window.addEventListener("hashchange", () => {
-    if (location.hash.startsWith("#invite=")) guest();
+    guest();
   });
 }
 

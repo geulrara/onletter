@@ -3,13 +3,18 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <meta name="payment-api-url" content="https://onletter-geocode.onletter.workers.dev" />
+    <meta name="naver-map-client-id" content="38n9ovpy7t" />
+    <meta name="naver-geocode-proxy-url" content="https://onletter-geocode.onletter.workers.dev" />
     <title>온레터 — 소중한 날의 첫인사</title>
     <meta name="description" content="마음을 닮은 모바일 초대장. 테마를 고르고 나만의 초대장을 완성하세요." />
     <link rel="icon" type="image/png" href="./assets/img/logo_symbol.png" />
-    <link rel="stylesheet" href="./assets/css/style.css" />
+    <link rel="stylesheet" href="./assets/css/style.css?v=postcard-card-bg" />
+    <link rel="stylesheet" href="./assets/css/postcards.css?v=preview-border" />
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=East+Sea+Dokdo&family=Gowun+Batang&family=Nanum+Brush+Script&family=Nanum+Pen+Script&display=swap" />
     <link rel="stylesheet" href="./assets/css/type_01.css" />
     <link rel="stylesheet" href="./assets/css/type_02.css" />
-    <link rel="stylesheet" href="./assets/css/type_03.css" />
+    <link rel="stylesheet" href="./assets/css/type_03.css?v=warm-paper" />
     <link rel="stylesheet" href="./assets/css/type_04.css" />
   </head>
   <body>
@@ -32,12 +37,19 @@
               <p class="desc">
                 우리다운 시작을, 가장 아름답게 전하세요.<br />취향을 담은 모바일 초대장을 온레터에서 만나보세요.
               </p>
-              <button class="primary" id="browse-themes">나만의 초대장 만들기</button>
+              <div class="hero-cta-group" id="hero-cta-group">
+                <button class="primary cta" id="browse-themes" type="button">모바일 초대장 만들기</button>
+                <button class="primary cta" id="browse-postcards" type="button">초대장 엽서 만들기</button>
+              </div>
               <div class="fine">테마 미리보기는 무료로, 시작은 가볍게.</div>
             </div>
             <div class="hero-art">
               <div class="orb"></div>
-              <div class="hero-best-theme" id="hero-best-theme"></div>
+              <div class="hero-best-theme" id="hero-best-theme">
+                <div class="invite theme-type-01">
+                  <canvas id="hero-postcard-front" width="1200" height="1800" role="img" aria-label="라인아트 엽서 앞면 예시"></canvas>
+                </div>
+              </div>
               <div class="phone" id="hero-new-theme" aria-label="새 테마 미리보기"></div>
               <div class="floating"><span>✧</span> 마음에 남는 초대, 온레터</div>
             </div>
@@ -92,6 +104,102 @@
             </div>
           </div>
         </section>
+        <section class="section postcard-section" id="postcards" aria-labelledby="postcard-title">
+          <div class="section-head">
+            <div>
+              <div class="eyebrow">MAKE YOUR POSTCARD</div>
+              <h2 id="postcard-title">어떤 사진을 엽서에 담을까요?</h2>
+              <p>두 사람의 사진을 선화로 그리고, 뒷면에 예식 소식을 담아보세요.</p>
+            </div>
+            <a class="guide-link" href="#postcard-steps-title">사진 선택부터 완성까지, 제작 가이드</a>
+          </div>
+          <div class="tabs postcard-gallery" id="postcard-gallery" role="group" aria-label="엽서 디자인 선택"></div>
+          <div class="postcard-studio" id="postcard-studio">
+            <h3 id="postcard-format-title">라인아트 엽서 제작</h3>
+            <form id="postcard-form" class="postcard-form" aria-labelledby="postcard-format-title">
+              <fieldset id="postcard-orientation" class="postcard-options">
+                <legend>엽서 방향</legend>
+                <div class="postcard-option-grid">
+                  <button class="postcard-option" type="button" value="landscape" aria-pressed="true">가로</button>
+                  <button class="postcard-option" type="button" value="portrait" aria-pressed="false">세로</button>
+                </div>
+              </fieldset>
+              <fieldset id="postcard-calligraphy" class="postcard-options" hidden>
+                <legend>캘리그라피 테마</legend>
+                <div class="postcard-option-grid"></div>
+              </fieldset>
+              <fieldset id="postcard-frames" class="postcard-options" hidden>
+                <legend>사진 프레임</legend>
+                <div class="postcard-option-grid"></div>
+              </fieldset>
+              <div id="postcard-photo-field" class="field">앞면 사진
+                <div id="postcard-photo-slots"></div>
+                <button id="postcard-photo-add" class="preview-gallery-add" type="button" aria-label="앞면 사진 한 장 선택">
+                  <span aria-hidden="true"></span>
+                </button>
+              </div>
+              <input name="photo" type="file" accept="image/jpeg,image/png,image/webp" hidden />
+              <p id="postcard-photo-help" class="postcard-help">JPG·PNG·WebP, 15MB 이하. 사진은 앞면 · 아트라인으로 제작됩니다.</p>
+              <div class="postcard-names">
+                <label class="field">신랑 이름<input name="groom" required maxlength="16" placeholder="아름" /></label>
+                <label class="field">신부 이름<input name="bride" required maxlength="16" placeholder="다운" /></label>
+              </div>
+              <label class="field">예식 날짜와 시간<input name="date" type="datetime-local" required /></label>
+              <label class="field">예식 장소<input name="venue" required maxlength="60" placeholder="아펠가모 광화문" /></label>
+              <div class="preview-address-field">
+                <label class="field">예식장 주소 (선택)<input name="address" maxlength="120" placeholder="서울 종로구 종로1길 50" /></label>
+                <button class="outline" id="postcard-address-search" type="button">주소 검색</button>
+              </div>
+              <label class="field">초대 인사말<textarea name="greeting" required rows="3" maxlength="160" placeholder="저희의 시작을 함께 축복해 주세요."></textarea></label>
+              <p id="postcard-size-help" class="postcard-help">6×4 인치 비율의 엽서 형태 초대장을 제작합니다. (배송비 포함)</p>
+              <label class="field">제작 수량
+                <select name="quantity">
+                  <option value="100" selected>100장</option>
+                  <option value="200">200장</option>
+                  <option value="300">300장</option>
+                  <option value="400">400장</option>
+                  <option value="500">500장</option>
+                </select>
+              </label>
+              <button class="primary cta wide" type="submit" id="postcard-order">초대장 제작 결제하기</button>
+              <p class="postcard-help" id="postcard-status" role="status"></p>
+            </form>
+            <div class="postcard-previews">
+              <figure><canvas id="postcard-front" width="1800" height="1200" aria-label="앞면 엽서 미리보기"></canvas><figcaption id="postcard-front-caption">앞면 · 라인아트</figcaption></figure>
+              <figure><canvas id="postcard-back" width="1800" height="1200" aria-label="뒷면 엽서 미리보기"></canvas><figcaption>뒷면 · 예식 정보</figcaption></figure>
+              <div id="postcard-downloads" hidden>
+                <button class="outline" type="button" data-postcard-download="front">앞면 PNG 받기</button>
+                <button class="outline" type="button" data-postcard-download="back">뒷면 PNG 받기</button>
+              </div>
+            </div>
+          </div>
+        </section>
+        <section class="steps postcard-steps" aria-labelledby="postcard-steps-title">
+          <div class="eyebrow">POSTCARD GUIDE</div>
+          <h2 id="postcard-steps-title">나만의 특별한 초대장 제작 순서</h2>
+          <div class="step-grid">
+            <div>
+              <div class="step-icon" aria-hidden="true">▧</div>
+              <h3>디자인 고르고 사진 올리기</h3>
+              <p>마음에 드는 엽서를 고르고<br />두 사람의 사진을 올려요.</p>
+            </div>
+            <div>
+              <div class="step-icon" aria-hidden="true">✧</div>
+              <h3>앞면을 라인아트로 만들기</h3>
+              <p>사진이 선화로 바뀐 모습을<br />앞면 미리보기에서 확인해요.</p>
+            </div>
+            <div>
+              <div class="step-icon" aria-hidden="true">✎</div>
+              <h3>뒷면에 예식 정보 담기</h3>
+              <p>신랑·신부 이름, 날짜, 장소와<br />짧은 인사말을 입력해요.</p>
+            </div>
+            <div>
+              <div class="step-icon" aria-hidden="true">↓</div>
+              <h3>결제하고 엽서 받기</h3>
+              <p>앞·뒷면을 확인한 뒤 결제하고<br />PNG 파일을 내려받아요.</p>
+            </div>
+          </div>
+        </section>
         <section class="section" id="faq">
           <h2>궁금한 점이 있으신가요?</h2>
           <details>
@@ -105,21 +213,48 @@
             <summary>완성 후 내용을 수정할 수 있나요?</summary>
             <p>상단의 내 초대장에서 수정할 수 있습니다. 수정 후 새로 발급되는 링크를 다시 공유해주세요.</p>
           </details>
+          <details>
+            <summary>교환 및 환불을 어떻게 받을 수 있나요?</summary>
+            <p>
+              <strong>교환·수정:</strong> 요청 내용에 따라 추가 비용이 발생할 수 있습니다.
+              주문 시 정보를 잘못 입력하신 경우에는 제작을 시작하기 전까지만 추가 비용을 받고 수정해 드립니다.
+              이미 제작이 완료된 경우에는 고객님의 입력 오류를 사유로 교환이나 환불을 받을 수 없으므로,
+              올바른 정보로 다시 주문해 주세요.
+            </p>
+            <p><strong>제작 요청 사항이 반영되지 않은 경우, 결제 금액의 100% 환불을 보장합니다.</strong></p>
+            <p>
+              초대장이 요청한 기간까지 공개되지 않은 경우, 전체 요청 기간 중 실제로 공개되지 않은 기간의 비율을
+              기준으로 결제 금액의 10~100%를 환불해 드립니다. 예를 들어, 3개월 공개를 요청했는데
+              1.5개월만 공개됐다면 결제 금액의 50%를 환불해 드립니다.
+            </p>
+            <p>교환이나 환불을 요청하려면 <a href="mailto:geulrara@kakao.com">고객 문의</a>로 주문 정보와 사유를 알려주세요.</p>
+          </details>
         </section>
       </main>
+      <div class="footer-copyright">Copyright © 2026 소중한네시간. All rights reserved.</div>
       <footer class="site-footer">
         <div class="footer-logo">
           <img src="./assets/img/logo.svg" alt="소중한네시간" height="22" />
           <p>온레터 | 마음을 담아, 오래 기억될 초대.</p>
+          <nav class="footer-legal" aria-label="정책 및 약관">
+            <a href="./privacy.html" data-policy>개인정보취급방침</a>
+            <a href="./terms.html" data-policy>이용약관</a>
+          </nav>
         </div>
         <ul class="footer-business">
           <li>소중한네시간 | 사업자번호 632-53-00856</li>
           <li>대표 정인영 | 문의 geulrara@kakao.com</li>
           <li>통신판매신고 : 제 2024-부천원미-1874 호</li>
         </ul>
-        <div class="footer-copyright">Copyright © 2026 소중한네시간. All rights reserved.</div>
       </footer>
     </div>
+    <dialog class="policy-dialog" id="policy-dialog" aria-labelledby="policy-title">
+      <form method="dialog" class="modal-head">
+        <h2 id="policy-title"></h2>
+        <button class="close" type="submit" aria-label="닫기" autofocus>×</button>
+      </form>
+      <iframe title="정책 문서"></iframe>
+    </dialog>
     <dialog id="modal">
       <div class="modal-head">
         <h2 id="mtitle"></h2>
@@ -134,6 +269,8 @@
     <script src="./assets/js/type_02.js"></script>
     <script src="./assets/js/type_03.js"></script>
     <script src="./assets/js/type_04.js"></script>
-    <script src="./assets/js/slides.js?v=20261208"></script>
+    <script src="./assets/js/slides.js?v=hero-postcard"></script>
+    <script type="module" src="./assets/js/postcards.js?v=hero-postcard"></script>
+    <script defer src="./assets/js/footer-policies.js"></script>
   </body>
 </html>

@@ -1,0 +1,506 @@
+import { calligraphyThemes, designs, makeLineArt, renderBack, renderCalligraphy, renderFront, renderGallery } from "./postcard-art.js?v=calligraphy-font";
+
+const form = document.getElementById("postcard-form");
+const shippingFields = document.createElement("div");
+shippingFields.className = "postcard-shipping-fields";
+shippingFields.innerHTML = `<h3>배송 정보</h3><label class="field">받는 분 이름<input name="shippingName" required maxlength="30" /></label><label class="field">연락처<input name="shippingPhone" required inputmode="tel" maxlength="20" /></label><label class="field">배송지<input name="shippingAddress" required maxlength="180" placeholder="도로명 주소와 상세 주소를 입력해 주세요" /></label>`;
+form.querySelector("#postcard-order").before(shippingFields);
+const gallery = document.getElementById("postcard-gallery");
+const front = document.getElementById("postcard-front");
+const back = document.getElementById("postcard-back");
+const status = document.getElementById("postcard-status");
+const downloads = document.getElementById("postcard-downloads");
+const pay = document.getElementById("postcard-order");
+const photoAdd = document.getElementById("postcard-photo-add");
+const photoField = document.getElementById("postcard-photo-field");
+const photoHelp = document.getElementById("postcard-photo-help");
+const slots = document.getElementById("postcard-photo-slots");
+const calligraphy = document.getElementById("postcard-calligraphy");
+const frames = document.getElementById("postcard-frames");
+const orientation = document.getElementById("postcard-orientation");
+const formats = new Map([
+  [0, { label: "라인 아트", title: "라인아트 엽서 제작", caption: "앞면 · 라인아트" }],
+  [2, { label: "캘리그라피", title: "캘리그라피 엽서 제작", caption: "앞면 · 캘리그라피" }],
+  [3, { label: "갤러리", title: "갤러리 엽서 제작", caption: "앞면 · 사진 갤러리" }],
+]);
+const storageKey = "onletter-postcard-order";
+const requiredFields = ["groom", "bride", "date", "venue", "greeting", "shippingName", "shippingPhone", "shippingAddress"];
+const fields = [...requiredFields, "address"];
+const won = new Intl.NumberFormat("ko-KR", { style: "currency", currency: "KRW" });
+let design = 0;
+let legacyDesign = null;
+let calligraphyIndex = 0;
+let frameCount = 2;
+const orientations = { 0: "landscape", 2: "landscape", 3: "landscape" };
+let galleryPhotos = [null, null, null];
+let photo;
+let lineArt;
+const exampleArt = new Image();
+let uploadVersion = 0;
+let sdkRequest;
+let session;
+
+const dialog = document.createElement("dialog");
+dialog.className = "postcard-payment";
+dialog.setAttribute("aria-labelledby", "postcard-payment-title");
+dialog.innerHTML = `
+  <div class="postcard-payment-head">
+    <h2 id="postcard-payment-title">초대장 제작 결제</h2>
+    <button type="button" class="outline" data-close>닫기</button>
+  </div>
+  <p role="status" data-payment-status></p>
+  <div id="postcard-payment-methods"></div>
+  <div id="postcard-payment-agreement"></div>
+  <button class="primary wide" type="button" data-pay disabled>결제하기</button>`;
+document.body.append(dialog);
+const checkoutStatus = dialog.querySelector("[data-payment-status]");
+const checkoutButton = dialog.querySelector("[data-pay]");
+dialog.querySelector("[data-close]").onclick = () => dialog.close();
+
+function draftFields() {
+  return Object.fromEntries(fields.map((name) => [name, form.elements.namedItem(name).value.trim()]));
+}
+
+function selectedStyle() {
+  return { ...designs[legacyDesign ?? design], paper: "#ffffff" };
+}
+
+function render() {
+  const draft = draftFields();
+  const names = [draft.groom || "아름", draft.bride || "다운"].join(" · ");
+  const date = draft.date && new Date(draft.date);
+  const style = selectedStyle();
+  const frontArt = lineArt || (design === 0 && legacyDesign === null && exampleArt.naturalWidth ? exampleArt : null);
+  if (design === 2) renderCalligraphy(front, calligraphyThemes[calligraphyIndex], names);
+  else if (design === 3) renderGallery(front, galleryPhotos, frameCount, style);
+  else renderFront(front, style, frontArt, names);
+  renderBack(back, style, {
+    names,
+    date: date ? new Intl.DateTimeFormat("ko-KR", { dateStyle: "long", timeStyle: "short" }).format(date) : "2027년 5월 22일 토요일 낮 12:00",
+    venue: draft.venue || "아펠가모 광화문",
+    address: draft.address || (draft.venue ? "" : "서울 종로구 종로1길 50"),
+    greeting: draft.greeting || "저희의 시작을 함께 축복해 주세요.",
+  });
+}
+
+function chooseDesign(index) {
+  design = index;
+  for (const button of gallery.children) {
+    const selected = Number(button.value) === index;
+    button.setAttribute("aria-pressed", String(selected));
+    button.classList.toggle("active", selected);
+  }
+  const portrait = orientations[index] === "portrait";
+  for (const canvas of [front, back]) {
+    const width = portrait ? 1200 : 1800;
+    if (canvas.width !== width) {
+      canvas.width = width;
+      canvas.height = portrait ? 1800 : 1200;
+    }
+  }
+  document.getElementById("postcard-format-title").textContent = formats.get(index).title;
+  document.getElementById("postcard-front-caption").textContent = formats.get(index).caption;
+  calligraphy.hidden = index !== 2;
+  frames.hidden = index !== 3;
+  photoField.hidden = photoHelp.hidden = index === 2;
+  photoHelp.textContent = index === 3
+    ? "JPG·PNG·WebP, 장당 15MB 이하. 프레임마다 사진 한 장을 넣어 주세요."
+    : "JPG·PNG·WebP, 15MB 이하. 사진은 앞면 · 아트라인으로 제작됩니다.";
+  lineArt = photo && index === 0 ? makeLineArt(photo, selectedStyle(), portrait) : null;
+  updateOptions();
+  render();
+}
+
+function updateOptions() {
+  for (const button of calligraphy.querySelectorAll("button")) {
+    button.setAttribute("aria-pressed", String(Number(button.value) === calligraphyIndex));
+  }
+  for (const button of frames.querySelectorAll("button")) {
+    button.setAttribute("aria-pressed", String(Number(button.value) === frameCount));
+    const tracks = `repeat(${button.value}, minmax(0, 1fr))`;
+    const icon = button.firstElementChild;
+    icon.style.gridTemplateColumns = orientations[3] === "landscape" ? tracks : "1fr";
+    icon.style.gridTemplateRows = orientations[3] === "landscape" ? "1fr" : tracks;
+  }
+  for (const button of orientation.querySelectorAll("button")) {
+    button.setAttribute("aria-pressed", String(button.value === orientations[design]));
+  }
+  slots.replaceChildren();
+  if (design !== 3) {
+    photoAdd.hidden = false;
+    photoAdd.setAttribute("aria-label", "앞면 사진 한 장 선택");
+    return;
+  }
+  for (let i = 0; i < frameCount; i++) {
+    const row = document.createElement("div");
+    row.className = "postcard-slot";
+    const label = document.createElement("span");
+    label.textContent = galleryPhotos[i] ? `사진 ${i + 1} · ${galleryPhotos[i].name}` : `사진 ${i + 1} · 비어 있음`;
+    row.append(label);
+    if (galleryPhotos[i]) {
+      const remove = document.createElement("button");
+      remove.type = "button";
+      remove.className = "outline";
+      remove.textContent = "삭제";
+      remove.setAttribute("aria-label", `사진 ${i + 1} 삭제`);
+      remove.onclick = () => {
+        galleryPhotos[i] = null;
+        resetDownloads();
+        updateOptions();
+        photoAdd.focus();
+        render();
+      };
+      row.append(remove);
+    }
+    slots.append(row);
+  }
+  const empty = galleryPhotos.slice(0, frameCount).findIndex((image) => !image);
+  photoAdd.hidden = empty === -1;
+  photoAdd.setAttribute("aria-label", `갤러리 사진 ${empty + 1} 추가`);
+}
+
+function resetDownloads() {
+  downloads.hidden = true;
+}
+
+for (const [index, format] of formats) {
+  const button = document.createElement("button");
+  button.type = "button";
+  button.className = "tab";
+  button.value = index;
+  button.textContent = format.label;
+  button.onclick = () => {
+    resetDownloads();
+    legacyDesign = null;
+    chooseDesign(index);
+    form.scrollIntoView({ block: "start" });
+  };
+  gallery.append(button);
+}
+
+for (const [index, theme] of calligraphyThemes.entries()) {
+  const button = document.createElement("button");
+  button.type = "button";
+  button.className = "postcard-option";
+  button.value = index;
+  const sample = document.createElement("span");
+  sample.textContent = "마음";
+  sample.className = "postcard-letter-sample";
+  sample.style.fontFamily = theme.font;
+  sample.style.color = theme.ink;
+  sample.setAttribute("aria-hidden", "true");
+  button.append(sample, theme.name);
+  button.onclick = () => {
+    calligraphyIndex = index;
+    resetDownloads();
+    updateOptions();
+    render();
+  };
+  calligraphy.querySelector(".postcard-option-grid").append(button);
+}
+
+for (const count of [2, 3]) {
+  const button = document.createElement("button");
+  button.type = "button";
+  button.className = "postcard-option";
+  button.value = count;
+  const icon = document.createElement("span");
+  icon.className = "postcard-frame-icon";
+  icon.setAttribute("aria-hidden", "true");
+  for (let i = 0; i < count; i++) icon.append(document.createElement("i"));
+  button.append(icon, `${count}단`);
+  button.onclick = () => {
+    frameCount = count;
+    resetDownloads();
+    updateOptions();
+    render();
+  };
+  frames.querySelector(".postcard-option-grid").append(button);
+}
+
+for (const button of orientation.querySelectorAll("button")) {
+  button.onclick = () => {
+    orientations[design] = button.value;
+    resetDownloads();
+    chooseDesign(design);
+  };
+}
+
+document.getElementById("postcard-address-search").onclick = () => {
+  const input = form.elements.address;
+  openRoadAddressSearch(input.value, (result) => {
+    const address = result.roadAddress || result.jibunAddress || result.address;
+    if (!address) return;
+    input.value = address;
+    input.dispatchEvent(new Event("input", { bubbles: true }));
+    document.getElementById("modal").close();
+  });
+};
+
+form.addEventListener("input", (event) => {
+  if (!fields.includes(event.target.name)) return;
+  resetDownloads();
+  render();
+});
+
+photoAdd.onclick = () => form.elements.photo.click();
+form.elements.photo.addEventListener("change", async () => {
+  const file = form.elements.photo.files[0];
+  if (!file) return;
+  form.elements.photo.value = "";
+  if (!["image/jpeg", "image/png", "image/webp"].includes(file.type) || file.size > 15 * 1024 * 1024) {
+    status.textContent = "15MB 이하의 JPG, PNG 또는 WebP 사진을 선택해 주세요.";
+    return;
+  }
+  const galleryUpload = design === 3;
+  const slot = galleryPhotos.slice(0, frameCount).findIndex((image) => !image);
+  if (galleryUpload && slot === -1) return;
+  const version = ++uploadVersion;
+  photoAdd.disabled = true;
+  pay.disabled = true;
+  status.textContent = galleryUpload ? "사진을 불러오는 중입니다." : "사진을 선화로 변환하는 중입니다.";
+  try {
+    const bitmap = await createImageBitmap(file);
+    if (version !== uploadVersion) {
+      bitmap.close();
+      return;
+    }
+    const uploaded = document.createElement("canvas");
+    const scale = Math.min(1, 1600 / Math.max(bitmap.width, bitmap.height));
+    uploaded.width = Math.max(1, Math.round(bitmap.width * scale));
+    uploaded.height = Math.max(1, Math.round(bitmap.height * scale));
+    const context = uploaded.getContext("2d");
+    context.fillStyle = "#fff";
+    context.fillRect(0, 0, uploaded.width, uploaded.height);
+    context.drawImage(bitmap, 0, 0, uploaded.width, uploaded.height);
+    bitmap.close();
+    if (galleryUpload) galleryPhotos[slot] = { image: uploaded, name: file.name };
+    else photo = uploaded;
+    resetDownloads();
+    chooseDesign(design);
+    status.textContent = galleryUpload ? "프레임에 사진을 추가했습니다." : "선화 변환을 완료했습니다.";
+  } catch {
+    if (version !== uploadVersion) return;
+    status.textContent = "사진을 읽을 수 없습니다. 다른 사진으로 다시 시도해 주세요.";
+  } finally {
+    if (version === uploadVersion) photoAdd.disabled = pay.disabled = false;
+  }
+});
+
+function loadSdk() {
+  if (window.TossPayments) return Promise.resolve(window.TossPayments);
+  if (!sdkRequest) {
+    sdkRequest = new Promise((resolve, reject) => {
+      const script = document.createElement("script");
+      script.src = "https://js.tosspayments.com/v2/standard";
+      script.onload = () => window.TossPayments ? resolve(window.TossPayments) : reject(new Error("결제 위젯을 불러오지 못했습니다."));
+      script.onerror = () => {
+        script.remove();
+        reject(new Error("결제 위젯을 불러오지 못했습니다."));
+      };
+      document.head.append(script);
+    }).catch((error) => {
+      sdkRequest = null;
+      throw error;
+    });
+  }
+  return sdkRequest;
+}
+
+function saveSession() {
+  sessionStorage.setItem(storageKey, JSON.stringify(session));
+}
+
+async function confirmOrder() {
+  pay.disabled = true;
+  status.textContent = "결제 상태를 확인 중입니다.";
+  try {
+    const result = await callPaymentApi("confirm", session.confirmation);
+    if (result.product !== (session.product ?? "postcard") || result.orderId !== session.orderId) {
+      throw new Error("엽서 주문과 결제 정보가 일치하지 않습니다.");
+    }
+    if (result.status === "DONE") {
+      const savedOrders = JSON.parse(localStorage.getItem("onletter-payments") || "[]");
+      savedOrders.unshift({ id: session.orderId, owner: sessionStorage.getItem("onletter-user") || "guest", paidAt: new Date().toISOString(), name: session.draft.shippingName, product: "엽서 제작", address: session.draft.shippingAddress, phone: session.draft.shippingPhone, status: "결제 완료", carrier: "", tracking: "" });
+      localStorage.setItem("onletter-payments", JSON.stringify(savedOrders));
+      status.textContent = "결제를 확인했습니다. 앞면과 뒷면 파일을 각각 내려받을 수 있습니다.";
+      downloads.hidden = false;
+      pay.textContent = "다시 만들기";
+      return;
+    }
+    if (result.status === "WAITING_FOR_DEPOSIT") {
+      status.textContent = "입금 대기 중입니다. 입금 후 결제 상태를 다시 확인해 주세요.";
+    } else {
+      status.textContent = "결제가 완료되지 않았습니다. 다시 주문해 주세요.";
+      sessionStorage.removeItem(storageKey);
+      session = null;
+    }
+  } catch (error) {
+    status.textContent = error.message;
+  } finally {
+    if (session && downloads.hidden) pay.textContent = "결제 상태 다시 확인";
+    if (!session) pay.textContent = "초대장 제작 결제하기";
+    pay.disabled = false;
+  }
+}
+
+async function startCheckout() {
+  const draft = draftFields();
+  const quantity = Number(form.elements.quantity.value);
+  const selectedPhotos = galleryPhotos.slice(0, frameCount);
+  if (requiredFields.some((name) => !draft[name]) || (design === 0 && !photo) || (design === 3 && selectedPhotos.some((item) => !item))) {
+    status.textContent = design === 2 ? "예식 정보를 모두 입력해 주세요." : "필요한 사진을 모두 추가하고 예식 정보를 입력해 주세요.";
+    return;
+  }
+  resetDownloads();
+  dialog.querySelector("#postcard-payment-methods").replaceChildren();
+  dialog.querySelector("#postcard-payment-agreement").replaceChildren();
+  checkoutButton.disabled = true;
+  checkoutButton.textContent = "결제하기";
+  checkoutStatus.textContent = "결제 위젯을 불러오는 중입니다.";
+  dialog.showModal();
+  try {
+    const order = await callPaymentApi("orders", { product: "postcard-print", quantity, customerName: draft.shippingName, customerPhone: draft.shippingPhone, shippingAddress: draft.shippingAddress });
+    if (!dialog.open) return;
+    if (order.product !== "postcard-print" || order.quantity !== quantity) {
+      throw new Error("제작 주문의 상품 또는 수량이 일치하지 않습니다.");
+    }
+    const TossPayments = await loadSdk();
+    if (!dialog.open) return;
+    const widgets = TossPayments(order.clientKey).widgets({ customerKey: TossPayments.ANONYMOUS });
+    await widgets.setAmount({ currency: "KRW", value: order.amount });
+    if (!dialog.open) return;
+    await Promise.all([
+      widgets.renderPaymentMethods({ selector: "#postcard-payment-methods", variantKey: "DEFAULT" }),
+      widgets.renderAgreement({ selector: "#postcard-payment-agreement", variantKey: "AGREEMENT" }),
+    ]);
+    checkoutStatus.textContent = order.testMode
+      ? "테스트 결제입니다. 실제 금액은 청구되지 않습니다."
+      : `초대장 ${quantity}장 제작 주문입니다. 배송비가 포함됩니다.`;
+    checkoutButton.textContent = `${won.format(order.amount)} 결제하기`;
+    checkoutButton.disabled = false;
+    checkoutButton.onclick = async () => {
+      checkoutButton.disabled = true;
+      const success = new URL(location.pathname, location.origin);
+      success.searchParams.set("postcard", "success");
+      success.hash = "postcard-studio";
+      const fail = new URL(success);
+      fail.searchParams.set("postcard", "fail");
+      try {
+        session = {
+          orderId: order.orderId, token: order.token, product: order.product, quantity, format: design, draft, calligraphyIndex, frameCount,
+          galleryOrientation: orientations[3], lineArtOrientation: orientations[0], calligraphyOrientation: orientations[2],
+          photo: design === 0 && photo ? photo.toDataURL("image/jpeg", 0.80) : null,
+          galleryPhotos: design === 3 ? selectedPhotos.map(({ image, name }) => ({ src: image.toDataURL("image/jpeg", 0.80), name })) : [],
+        };
+        saveSession();
+        await widgets.requestPayment({
+          orderId: order.orderId, orderName: order.orderName, successUrl: success.href, failUrl: fail.href,
+        });
+      } catch {
+        checkoutStatus.textContent = "결제 요청을 완료하지 못했습니다. 다시 시도해 주세요.";
+        checkoutButton.disabled = false;
+      }
+    };
+  } catch (error) {
+    checkoutStatus.textContent = error.message;
+  }
+}
+
+form.addEventListener("submit", (event) => {
+  event.preventDefault();
+  if (session?.confirmation && downloads.hidden && pay.textContent === "결제 상태 다시 확인") {
+    restoreDraft().then(confirmOrder).catch(() => {
+      status.textContent = "저장된 엽서 작업을 복구하지 못했습니다.";
+    });
+    return;
+  }
+  startCheckout();
+});
+
+async function restoreImage(src) {
+  const image = new Image();
+  image.src = src;
+  await image.decode();
+  const restored = document.createElement("canvas");
+  restored.width = image.naturalWidth;
+  restored.height = image.naturalHeight;
+  restored.getContext("2d").drawImage(image, 0, 0);
+  return restored;
+}
+
+async function restoreDraft() {
+  for (const name of fields) form.elements.namedItem(name).value = session.draft[name] ?? "";
+  form.elements.quantity.value = String(session.quantity ?? 100);
+  const wasPortraitTab = session.format === 1;
+  const format = formats.has(session.format) ? session.format : 0;
+  legacyDesign = wasPortraitTab ? 1 : session.format === undefined ? session.design ?? 0 : null;
+  calligraphyIndex = session.calligraphyIndex ?? 0;
+  frameCount = session.frameCount ?? 2;
+  orientations[3] = session.galleryOrientation ?? "landscape";
+  orientations[0] = wasPortraitTab ? "portrait" : session.lineArtOrientation ?? "landscape";
+  orientations[2] = session.calligraphyOrientation ?? "landscape";
+  photo = session.photo ? await restoreImage(session.photo) : null;
+  galleryPhotos = [null, null, null];
+  for (const [index, item] of (session.galleryPhotos ?? []).entries()) {
+    galleryPhotos[index] = { image: await restoreImage(item.src), name: item.name };
+  }
+  chooseDesign(format);
+}
+
+async function resumeOrder() {
+  const url = new URL(location.href);
+  const outcome = url.searchParams.get("postcard");
+  session = JSON.parse(sessionStorage.getItem(storageKey) || "null");
+  if (outcome === "success") {
+    if (!session || url.searchParams.get("orderId") !== session.orderId) {
+      throw new Error("이 브라우저에서 시작한 엽서 주문을 찾을 수 없습니다.");
+    }
+    session.confirmation = {
+      orderId: session.orderId, token: session.token,
+      paymentKey: url.searchParams.get("paymentKey"), amount: Number(url.searchParams.get("amount")),
+    };
+    saveSession();
+  }
+  if (outcome) {
+    for (const key of ["postcard", "orderId", "paymentKey", "amount", "code", "message"]) url.searchParams.delete(key);
+    history.replaceState(null, "", url);
+  }
+  if (!session) return;
+  if (outcome === "fail" || session.confirmation) await restoreDraft();
+  if (outcome === "fail") status.textContent = "결제가 완료되지 않았습니다. 작업을 유지했으니 다시 시도할 수 있습니다.";
+  if (session.confirmation) await confirmOrder();
+}
+
+downloads.addEventListener("click", (event) => {
+  const side = event.target.dataset.postcardDownload;
+  if (!side || downloads.hidden) return;
+  (side === "front" ? front : back).toBlob((blob) => {
+    if (!blob) return;
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = `onletter-postcard-${side}.png`;
+    link.click();
+    setTimeout(() => URL.revokeObjectURL(url), 10000);
+  });
+});
+
+chooseDesign(0);
+const heroFront = document.getElementById("hero-postcard-front");
+function renderHeroPostcard() {
+  if (heroFront) renderFront(heroFront, { ...designs[0], paper: "#ffffff" }, exampleArt.naturalWidth ? exampleArt : null);
+}
+exampleArt.addEventListener("load", () => {
+  renderHeroPostcard();
+  render();
+}, { once: true });
+exampleArt.src = new URL("../img/postcard-line-art.png", import.meta.url).href;
+Promise.allSettled([
+  document.fonts.ready,
+  ...calligraphyThemes.map(({ font, phrase }) => document.fonts.load(`108px ${font}`, phrase.join(" "))),
+]).then(() => {
+  renderHeroPostcard();
+  render();
+});
+resumeOrder().catch((error) => { status.textContent = error.message; });

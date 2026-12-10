@@ -1,3 +1,4 @@
 NAVER_MAP_CLIENT_SECRET="paste-your-naver-client-secret-here"
 TOSS_CLIENT_KEY=""
 TOSS_SECRET_KEY=""
+ADMIN_INITIAL_PASSWORD="set-a-local-admin-password"

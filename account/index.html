@@ -1,0 +1,18 @@
+<!doctype html>
+<html lang="ko">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="payment-api-url" content="https://onletter-geocode.onletter.workers.dev" />
+    <title>온레터 마이페이지</title>
+    <link rel="stylesheet" href="./account.css" />
+  </head>
+  <body>
+    <main class="account-shell">
+      <a class="brand" href="../index.html">온레터</a>
+      <section id="auth-view" class="card"><p class="eyebrow">ONLETTER ACCOUNT</p><h1>나의 초대장과 주문</h1><div class="auth-tabs"><button class="active" data-auth="login">로그인</button><button data-auth="signup">회원가입</button></div><form id="auth-form"><label>아이디<input name="id" required autocomplete="username" /></label><label>비밀번호<input name="password" type="password" required autocomplete="current-password" /></label><button class="primary" type="submit">로그인</button><p id="auth-status" class="notice"></p></form></section>
+      <section id="account-view" class="card hidden"><div class="account-head"><div><p class="eyebrow">MY PAGE</p><h1 id="account-name"></h1></div><button id="logout" class="outline">로그아웃</button></div><h2>내 초대장</h2><div id="my-invitations" class="list"></div><h2>주문·배송 현황</h2><div id="my-orders" class="list"></div></section>
+    </main>
+    <script src="./account.js"></script>
+  </body>
+</html>
