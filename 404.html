@@ -3,6 +3,6 @@
   <head><meta charset="utf-8" /><meta name="viewport" content="width=device-width, initial-scale=1" /><link rel="icon" type="image/png" href="./assets/img/logo_symbol.png" /><meta name="robots" content="noindex,follow" /><title>온레터</title></head>
   <body><p>초대장을 불러오는 중입니다.</p><script>
     const path=location.pathname;const marker="/user/";const index=path.indexOf(marker);const id=new URL(location.href).searchParams.get("id");
-    if(index>=0&&id){sessionStorage.setItem("onletter-public-path",path+location.search);const root=path.slice(0,index);location.replace(`${root}/index.html#invitation=${encodeURIComponent(id)}`)}else{location.replace("./index.html")}
+    if(index>=0&&id){sessionStorage.setItem("onletter-public-path",path+location.search);const root=path.slice(0,index);location.replace(`${root}/#invitation=${encodeURIComponent(id)}`)}else{location.replace("./")}
   </script></body>
 </html>
