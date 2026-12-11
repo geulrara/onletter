@@ -55,7 +55,7 @@ export class Invitation {
       if (!uuid.test(secret ?? "")) return invalid(400);
       if (saved && (saved.secret !== secret || saved.eventAt <= now)) return invalid(404);
       if (!saved && action === "/update") return invalid(404);
-      if (!invitation || ![0, 1, 2, 3].includes(invitation.theme)) return invalid(400);
+      if (!invitation || (!Number.isSafeInteger(invitation.theme) || invitation.theme < 0)) return invalid(400);
 
       const data = { theme: invitation.theme };
       for (const [field, max] of Object.entries(limits)) {

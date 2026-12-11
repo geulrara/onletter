@@ -85,7 +85,7 @@ function art(t, d) {
     .replace(/\{\{names\}\}/g, esc(d?.names || "아름 그리고 다운"))
     .replace(/\{\{date\}\}/g, esc(d?.date || "2027. 05. 22. SAT 12:00"))
     .replace(/\{\{venue\}\}/g, esc(d?.venue || "소중한 당신을 초대합니다"));
-  const module = themeModules[t.id];
+  const module = themeModules[t.templateId];
   if (typeof module?.decorateArt === "function") return module.decorateArt(markup, t, esc);
   return markup;
 }
@@ -102,7 +102,7 @@ function renderHeroThemes() {
 
   const tagged = (tag) => (theme) => String(theme.tag || "").trim().toUpperCase() === tag;
   const newThemes = Array.from(themes.values())
-    .filter(tagged("NEW"))
+    .filter(theme => theme.active === 1 && tagged("NEW")(theme))
     .sort((a, b) => Number(b.id) - Number(a.id));
 
   if (!newThemes.length) {
@@ -130,16 +130,16 @@ function renderHeroThemes() {
 }
 function render() {
   const list = Array.from(themes.values()).filter(
-    (t) => filter === "all" || (filter === "saved" ? favorites.includes(t.id) : t.cat === filter),
+    (t) => t.active === 1 && (filter === "all" || (filter === "saved" ? favorites.includes(t.id) : t.cat === filter)),
   );
   document.getElementById("cards").innerHTML = list.length
     ? list
         .map(
           (t) =>
-            `<article class="card"><div class="thumb ${t.style === "photo-invite" ? "" : t.style}" data-preview-theme="${t.id}" role="button" tabindex="0" aria-label="${t.name} 미리보기">${t.tag ? `<span class="badge">${t.tag}</span>` : ""}<button class="heart" data-favorite-theme="${t.id}" aria-label="${t.name} 찜하기" aria-pressed="${favorites.includes(t.id)}">${favorites.includes(t.id) ? "♥" : "♡"}</button>${art(t)}</div><div class="card-info"><h3>${t.name}</h3><p>${t.en} · ${t.cat === "wedding" ? "웨딩" : t.cat === "baby" ? "돌잔치" : "파티 · 모임"}</p><span class="price">${money(t.price)}</span><button class="preview-btn" data-preview-theme="${t.id}">미리보기</button></div></article>`,
+            `<article class="card"><div class="thumb ${t.style === "photo-invite" ? "" : t.style}" data-preview-theme="${t.id}" role="button" tabindex="0" aria-label="${esc(t.name)} 미리보기">${t.tag ? `<span class="badge">${t.tag}</span>` : ""}<button class="heart" data-favorite-theme="${t.id}" aria-label="${esc(t.name)} 찜하기" aria-pressed="${favorites.includes(t.id)}">${favorites.includes(t.id) ? "♥" : "♡"}</button>${art(t)}</div><div class="card-info"><h3>${esc(t.name)}</h3><p>${t.en} · ${t.cat === "wedding" ? "웨딩" : t.cat === "baby" ? "돌잔치" : "파티 · 모임"}</p><span class="price">${money(t.price)}</span><button class="preview-btn" data-preview-theme="${t.id}">미리보기</button></div></article>`,
         )
         .join("")
-    : "<p>아직 찜한 테마가 없어요. 마음에 드는 테마의 하트를 눌러보세요.</p>";
+    : filter !== "saved" ? "<p>등록된 테마가 없습니다.</p>" : "<p>아직 찜한 테마가 없어요. 마음에 드는 테마의 하트를 눌러보세요.</p>";
 }
 function favorite(id) {
   favorites = favorites.includes(id) ? favorites.filter((x) => x !== id) : [...favorites, id];
@@ -319,7 +319,7 @@ function editor(d = {}, paidOrderId = null, paymentToken = null) {
   const legacy = !paidOrderId && !d.editSecret;
   show(
     "초대장 정보 입력",
-    `<div class="flow-label">${editId ? "초대장 수정" : "결제 완료"} · ${themes.get(current).name}</div><form id="editor"><div class="fields"><label class="field">주인공 이름 *<input name="names" required maxlength="60" value="${esc(d.names || "")}" placeholder="예: 아름 그리고 다운"></label><label class="field">초대장 제목 *<input name="title" required maxlength="80" value="${esc(d.title || "")}" placeholder="예: 저희 결혼합니다"></label><label class="field">행사 날짜와 시간 *<input name="date" type="datetime-local" required value="${esc(d.date || "")}"></label><label class="field">행사 장소 *<input name="venue" required maxlength="100" value="${esc(d.venue || "")}" placeholder="예: 그랜드 하우스 가든홀"></label></div><label class="field">상세 주소<input name="address" maxlength="180" value="${esc(d.address || "")}" placeholder="찾아오실 주소를 입력해주세요"></label><label class="field">초대의 말 *<textarea name="message" required maxlength="1500" rows="4" placeholder="함께해 주시면 더없이 행복하겠습니다.">${esc(d.message || "")}</textarea></label><label class="checks"><input type="checkbox" required> 초대장 링크를 가진 사람이 입력한 내용을 볼 수 있음을 확인했습니다.</label><p class="notice">공유에 필요한 정보만 입력해주세요. 주민등록번호, 계좌번호 등 민감한 정보는 입력하지 마세요. 초대장은 한국 시간 기준 입력한 행사 시각에 공개가 종료되고, 다음 날 00:00에 제작 정보가 파기됩니다.</p><button class="primary wide" type="submit">초대장 완성하고 링크 발급</button></form>`,
+    `<div class="flow-label">${editId ? "초대장 수정" : "결제 완료"} · ${esc(themes.get(current).name)}</div><form id="editor"><div class="fields"><label class="field">주인공 이름 *<input name="names" required maxlength="60" value="${esc(d.names || "")}" placeholder="예: 아름 그리고 다운"></label><label class="field">초대장 제목 *<input name="title" required maxlength="80" value="${esc(d.title || "")}" placeholder="예: 저희 결혼합니다"></label><label class="field">행사 날짜와 시간 *<input name="date" type="datetime-local" required value="${esc(d.date || "")}"></label><label class="field">행사 장소 *<input name="venue" required maxlength="100" value="${esc(d.venue || "")}" placeholder="예: 그랜드 하우스 가든홀"></label></div><label class="field">상세 주소<input name="address" maxlength="180" value="${esc(d.address || "")}" placeholder="찾아오실 주소를 입력해주세요"></label><label class="field">초대의 말 *<textarea name="message" required maxlength="1500" rows="4" placeholder="함께해 주시면 더없이 행복하겠습니다.">${esc(d.message || "")}</textarea></label><label class="checks"><input type="checkbox" required> 초대장 링크를 가진 사람이 입력한 내용을 볼 수 있음을 확인했습니다.</label><p class="notice">공유에 필요한 정보만 입력해주세요. 주민등록번호, 계좌번호 등 민감한 정보는 입력하지 마세요. 초대장은 한국 시간 기준 입력한 행사 시각에 공개가 종료되고, 다음 날 00:00에 제작 정보가 파기됩니다.</p><button class="primary wide" type="submit">초대장 완성하고 링크 발급</button></form>`,
   );
   document.getElementById("editor").onsubmit = async (e) => {
     e.preventDefault();
@@ -547,7 +547,7 @@ function preview(id) {
       </div>
       <div class="preview-settings">
         <div class="preview-intro">
-          <h3>${theme.name}</h3>
+          <h3>${esc(theme.name)}</h3>
           <p class="notice">이름을 입력하면 샘플 초대장에 바로 반영됩니다.</p>
           <nav class="preview-index" aria-label="미리보기 페이지 선택">
             ${previewSectionLabels.map((title, index) => `<button type="button" data-preview-page="${index}">${title}</button>`).join("")}
@@ -626,7 +626,7 @@ function renderPreviewContent() {
   const rawNames = invitationPreviewNames();
   const names = rawNames.map(esc);
   const theme = themes.get(current);
-  const module = themeModules[current];
+  const module = themeModules[theme.templateId];
   const title = previewSections[invitationPreview.page];
   const subtitle = (eyebrow, label) => `<div class="preview-subtitle"><div class="eyebrow">${eyebrow}</div><h3>${label}</h3></div>`;
   page.classList.toggle(
@@ -1243,29 +1243,36 @@ async function initializeThemes() {
   try {
     const response = await fetch(url);
     if (!response.ok) throw new Error(`Theme request failed: ${response.status}`);
-    const data = await response.json();
-    if (!Array.isArray(data) || !data.length) throw new Error("No themes were loaded");
+    const templates = await response.json();
+    const api = /^(localhost|127\.0\.0\.1)$/.test(location.hostname) ? "http://127.0.0.1:8787" : document.querySelector('meta[name="payment-api-url"]').content;
+    const catalogResponse = await fetch(api + "/api/catalog");
+    if (!catalogResponse.ok) throw new Error("테마 목록 조회 실패");
+    const data = (await catalogResponse.json()).filter(row => row.kind === "invitation").map(row => {
+      const id = Number(row.id);
+      const template = templates.find(t => t.id === id) || templates.find(t => t.cat === row.category);
+      return { ...template, templateId:template.id, id, name:row.name, cat:row.category, price:row.price, active:row.active, tag:id === template.id ? template.tag : "", en:id === template.id ? template.en : "" };
+    });
     const loadedThemes = await Promise.all(
       data.map(async (theme) => {
         const { data: dataFile, ...catalog } = theme;
         if (typeof dataFile !== "string" || !dataFile) throw new Error(`Theme data file is missing for ${theme.id}`);
-        const module = themeModules[theme.id];
+        const module = themeModules[theme.templateId];
         if (!module || typeof module.renderOpening !== "function") {
           throw new Error(`Theme script is missing for ${theme.id}`);
         }
-        const number = String(theme.id + 1).padStart(2, "0");
+        const number = String(theme.templateId + 1).padStart(2, "0");
         const templateUrl = new URL(`../../themes/type_${number}.html`, scriptUrl);
         const dataUrl = new URL(dataFile, scriptUrl);
         const [dataResponse, templateResponse] = await Promise.all([fetch(dataUrl), fetch(templateUrl)]);
         if (!dataResponse.ok) throw new Error(`Theme data request failed: ${dataResponse.status}`);
         if (!templateResponse.ok) throw new Error(`Theme template request failed: ${templateResponse.status}`);
         const typeData = await dataResponse.json();
-        if (!typeData || Number(typeData.id) !== Number(theme.id)) {
+        if (!typeData || Number(typeData.id) !== theme.templateId) {
           throw new Error(`Theme data ID does not match theme ${theme.id}: ${dataUrl}`);
         }
         const template = (await templateResponse.text()).trim();
         if (!template) throw new Error(`Theme template is empty: ${templateUrl}`);
-        return { theme: { ...catalog, ...typeData }, template };
+        return { theme: { ...typeData, ...catalog }, template };
       }),
     );
     for (const { theme, template } of loadedThemes) {
@@ -1281,9 +1288,10 @@ async function initializeThemes() {
   cleanExpiredInvitations();
   document.getElementById("close-modal").onclick = () => modal.close();
   const myInvitesButton = document.getElementById("my-invites");
-  const headerActions = document.createElement("div");
+  const header = myInvitesButton.closest("header");
+  const headerActions = header.querySelector(".header-actions") || document.createElement("div");
   headerActions.className = "header-actions";
-  myInvitesButton.before(headerActions);
+  if (!headerActions.parentElement) myInvitesButton.before(headerActions);
   headerActions.append(myInvitesButton);
   const loginButton = document.createElement("a");
   loginButton.className = "outline account-login";
@@ -1291,6 +1299,23 @@ async function initializeThemes() {
   loginButton.textContent = sessionStorage.getItem("onletter-user") ? "계정" : "로그인";
   headerActions.prepend(loginButton);
   myInvitesButton.onclick = myInvites;
+  const menuToggle = header.querySelector(".menu-toggle");
+  const headerMenu = header.querySelector(".header-menu");
+  if (menuToggle && headerMenu) {
+    menuToggle.addEventListener("click", () => {
+      const isOpen = menuToggle.getAttribute("aria-expanded") === "true";
+      menuToggle.setAttribute("aria-expanded", String(!isOpen));
+      menuToggle.setAttribute("aria-label", isOpen ? "메뉴 열기" : "메뉴 닫기");
+      headerMenu.classList.toggle("is-open", !isOpen);
+    });
+    headerMenu.addEventListener("click", (event) => {
+      if (event.target.closest("a")) {
+        menuToggle.setAttribute("aria-expanded", "false");
+        menuToggle.setAttribute("aria-label", "메뉴 열기");
+        headerMenu.classList.remove("is-open");
+      }
+    });
+  }
   modal.addEventListener("click", (event) => {
     if (event.target === modal) modal.close();
   });

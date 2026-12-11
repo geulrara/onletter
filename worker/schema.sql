@@ -16,6 +16,22 @@ CREATE TABLE IF NOT EXISTS sessions (
   created_at TEXT NOT NULL DEFAULT (datetime('now'))
 );
 
+CREATE TABLE IF NOT EXISTS member_addresses (
+  id TEXT PRIMARY KEY,
+  user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  label TEXT NOT NULL DEFAULT '기본 배송지',
+  recipient_name TEXT NOT NULL,
+  phone TEXT NOT NULL,
+  postal_code TEXT NOT NULL DEFAULT '',
+  address TEXT NOT NULL,
+  address_detail TEXT NOT NULL DEFAULT '',
+  is_default INTEGER NOT NULL DEFAULT 0,
+  created_at TEXT NOT NULL DEFAULT (datetime('now')),
+  updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+
+CREATE INDEX IF NOT EXISTS member_addresses_user_id ON member_addresses(user_id);
+
 CREATE TABLE IF NOT EXISTS invitations (
   id TEXT PRIMARY KEY,
   owner_id TEXT REFERENCES users(id) ON DELETE SET NULL,
@@ -57,4 +73,22 @@ CREATE TABLE IF NOT EXISTS themes (
   price INTEGER NOT NULL DEFAULT 0,
   active INTEGER NOT NULL DEFAULT 1,
   created_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+
+-- Keep catalog IDs stable for saved invitations and payment records.
+INSERT OR IGNORE INTO themes (id,kind,name,category,price) VALUES
+('0','invitation','그리너리 레터','wedding',29000),
+('1','invitation','에버 애프터','wedding',29000),
+('2','invitation','디어 모먼트','baby',24000),
+('3','invitation','미드나잇 가든','party',24000),
+('4','postcard','라인 아트','line',29000),
+('5','postcard','캘리그라피','calligraphy',29000),
+('6','postcard','갤러리','gallery',29000);
+
+CREATE TABLE IF NOT EXISTS signup_codes (
+  email TEXT PRIMARY KEY, challenge TEXT NOT NULL UNIQUE, code_hash TEXT NOT NULL,
+  sent INTEGER NOT NULL, attempts INTEGER NOT NULL DEFAULT 0, proof TEXT
+);
+CREATE TABLE IF NOT EXISTS member_emails (
+  user_id TEXT PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE, email TEXT NOT NULL
 );

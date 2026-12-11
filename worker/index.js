@@ -1,3 +1,5 @@
+import signupHtml from "../mail/sign-up.html";
+import welcomeHtml from "../mail/join.html";
 import { paymentRequest } from "./payments.js";
 import { invitationRequest } from "./invitations.js";
 import { apiRequest } from "./api.js";
@@ -7,7 +9,7 @@ export { Invitation } from "./invitations.js";
 const corsHeaders = (origin, env) => ({
   "Access-Control-Allow-Origin": env.ALLOWED_ORIGINS.split(",").map((value) => value.trim()).includes(origin) ? origin : "",
   "Access-Control-Allow-Headers": "Content-Type",
-  "Access-Control-Allow-Methods": "GET, POST, PATCH, OPTIONS",
+  "Access-Control-Allow-Methods": "DELETE, GET, POST, PATCH, OPTIONS",
   "Access-Control-Allow-Credentials": "true",
   "Vary": "Origin",
 });
@@ -36,8 +38,8 @@ export default {
     const handler = url.pathname.startsWith("/api/") ? apiRequest
       : url.pathname.startsWith("/payments/") ? paymentRequest
       : url.pathname.startsWith("/invitations/") ? invitationRequest : null;
-    if (handler && (request.method === "POST" || request.method === "PATCH" || (handler === apiRequest && request.method === "GET"))) {
-      const response = await handler(request, env, url.pathname.replace(/^\/api/, ""));
+    if (handler && (request.method === "POST" || request.method === "PATCH" || request.method === "DELETE" || (handler === apiRequest && request.method === "GET"))) {
+      const response = await handler(request, handler === apiRequest ? { ...env, signupHtml, welcomeHtml } : env, url.pathname.replace(/^\/api/, ""));
       const headers = new Headers(response.headers);
       for (const [key, value] of Object.entries(corsHeaders(origin, env))) headers.set(key, value);
       headers.set("Cache-Control", "no-store");

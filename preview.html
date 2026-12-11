@@ -6,7 +6,24 @@
     <meta name="naver-map-client-id" content="38n9ovpy7t" />
     <meta name="naver-geocode-proxy-url" content="https://onletter-geocode.onletter.workers.dev" />
     <meta name="payment-api-url" content="https://onletter-geocode.onletter.workers.dev" />
-    <title>테마 미리보기 — 온레터</title>
+    <title>특별한 날 온 초대장 — 온레터</title>
+    <meta
+      name="description"
+      content="온레터 모바일 초대장 테마를 미리보고, 이름·날짜·장소·인사말을 입력해 나만의 초대장을 만들어 보세요." />
+    <meta name="robots" content="index,follow,max-image-preview:large" />
+    <meta name="theme-color" content="#345b47" />
+    <link rel="canonical" href="https://geulrara.github.io/onletter/preview.html" />
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="온레터" />
+    <meta property="og:locale" content="ko_KR" />
+    <meta property="og:title" content="온레터 테마 미리보기 — 모바일 초대장" />
+    <meta property="og:description" content="온레터 초대장 테마를 미리보고 나만의 모바일 초대장을 완성해 보세요." />
+    <meta property="og:url" content="https://geulrara.github.io/onletter/preview.html" />
+    <meta property="og:image" content="https://geulrara.github.io/onletter/assets/img/logo_symbol.png" />
+    <meta name="twitter:card" content="summary" />
+    <meta name="twitter:title" content="온레터 테마 미리보기 — 모바일 초대장" />
+    <meta name="twitter:description" content="온레터 초대장 테마를 미리보고 나만의 모바일 초대장을 완성해 보세요." />
+    <meta name="twitter:image" content="https://geulrara.github.io/onletter/assets/img/logo_symbol.png" />
     <link rel="icon" type="image/png" href="./assets/img/logo_symbol.png" />
     <link rel="stylesheet" href="./assets/css/style.css?v=green-guides" />
     <link rel="stylesheet" href="./assets/css/type_01.css" />
@@ -17,12 +34,24 @@
   <body>
     <header>
       <a class="logo" href="./index.html">온레터</a>
-      <nav>
-        <a href="./index.html#themes">초대장 테마</a>
-        <a href="./index.html#how">이용 안내</a>
-        <a href="./index.html#faq">자주 묻는 질문</a>
-      </nav>
-      <button class="outline" id="my-invites">내 초대장</button>
+      <button
+        class="outline menu-toggle"
+        type="button"
+        aria-expanded="false"
+        aria-controls="header-menu"
+        aria-label="메뉴 열기">
+        ☰
+      </button>
+      <div class="header-menu" id="header-menu">
+        <nav>
+          <a href="./index.html#themes">모바일 초대장</a>
+          <a href="./index.html#postcards">엽서 초대장</a>
+          <a href="./index.html#faq">자주 묻는 질문</a>
+        </nav>
+        <div class="header-actions">
+          <button class="outline" id="my-invites">내 초대장</button>
+        </div>
+      </div>
     </header>
     <main class="theme-preview" aria-labelledby="preview-title">
       <a href="./index.html#themes">← 테마 목록</a>

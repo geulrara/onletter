@@ -1,9 +1,9 @@
-import { calligraphyThemes, designs, makeLineArt, renderBack, renderCalligraphy, renderFront, renderGallery } from "./postcard-art.js?v=calligraphy-font";
+import { calligraphyThemes, designs, makeLineArt, renderBack, renderCalligraphy, renderFront, renderGallery } from "./postcard-art.js?v=calligraphy-inputs-names-font";
 
 const form = document.getElementById("postcard-form");
 const shippingFields = document.createElement("div");
 shippingFields.className = "postcard-shipping-fields";
-shippingFields.innerHTML = `<h3>배송 정보</h3><label class="field">받는 분 이름<input name="shippingName" required maxlength="30" /></label><label class="field">연락처<input name="shippingPhone" required inputmode="tel" maxlength="20" /></label><label class="field">배송지<input name="shippingAddress" required maxlength="180" placeholder="도로명 주소와 상세 주소를 입력해 주세요" /></label>`;
+shippingFields.innerHTML = `<h3>배송 정보</h3><button type="button" class="outline" data-load-member-address>등록 배송지 불러오기</button><label class="field">받는 분 이름<input name="shippingName" required maxlength="30" /></label><label class="field">연락처<input name="shippingPhone" required inputmode="tel" maxlength="20" /></label><label class="field">배송지<input name="shippingAddress" required maxlength="180" placeholder="도로명 주소와 상세 주소를 입력해 주세요" /></label><p class="notice" data-shipping-address-status>회원 배송지가 없으면 아래에 새 배송지를 입력해 주세요.</p>`;
 form.querySelector("#postcard-order").before(shippingFields);
 const gallery = document.getElementById("postcard-gallery");
 const front = document.getElementById("postcard-front");
@@ -24,12 +24,14 @@ const formats = new Map([
   [3, { label: "갤러리", title: "갤러리 엽서 제작", caption: "앞면 · 사진 갤러리" }],
 ]);
 const storageKey = "onletter-postcard-order";
-const requiredFields = ["groom", "bride", "date", "venue", "greeting", "shippingName", "shippingPhone", "shippingAddress"];
+const requiredFields = ["groom", "bride", "date", "venue", "frontGreeting", "backGreeting", "shippingName", "shippingPhone", "shippingAddress"];
 const fields = [...requiredFields, "address"];
 const won = new Intl.NumberFormat("ko-KR", { style: "currency", currency: "KRW" });
 let design = 0;
+let selectedPostcard;
 let legacyDesign = null;
 let calligraphyIndex = 0;
+let calligraphyInputDefaults = { front: "", back: "" };
 let frameCount = 2;
 const orientations = { 0: "landscape", 2: "landscape", 3: "landscape" };
 let galleryPhotos = [null, null, null];
@@ -61,17 +63,50 @@ function draftFields() {
   return Object.fromEntries(fields.map((name) => [name, form.elements.namedItem(name).value.trim()]));
 }
 
+async function loadMemberAddress() {
+  const status = shippingFields.querySelector("[data-shipping-address-status]");
+  if (!sessionStorage.getItem("onletter-user")) {
+    status.textContent = "로그인하면 마이페이지에 등록한 배송지를 불러올 수 있습니다.";
+    return;
+  }
+  const api = /^(localhost|127\.0\.0\.1)$/.test(location.hostname) ? "http://127.0.0.1:8787" : document.querySelector('meta[name="payment-api-url"]')?.content.trim();
+  if (!api) return;
+  status.textContent = "배송지를 불러오는 중입니다.";
+  try {
+    const response = await fetch(`${api}/api/member/addresses`, { credentials: "include" });
+    const result = await response.json().catch(() => ({}));
+    if (!response.ok) throw new Error(result.error || "배송지를 불러오지 못했습니다.");
+    const address = (result.addresses || []).find((item) => item.isDefault) || result.addresses?.[0];
+    if (!address) {
+      status.textContent = "등록된 배송지가 없습니다. 아래에 새 배송지를 입력하거나 마이페이지에서 등록해 주세요.";
+      return;
+    }
+    form.elements.shippingName.value = address.recipientName || "";
+    form.elements.shippingPhone.value = address.phone || "";
+    form.elements.shippingAddress.value = [address.address, address.addressDetail].filter(Boolean).join(" ");
+    status.textContent = `${address.label}을(를) 불러왔습니다. 필요하면 주문 전에 수정할 수 있습니다.`;
+  } catch (error) {
+    status.textContent = error.message;
+  }
+}
+
+shippingFields.querySelector("[data-load-member-address]").onclick = loadMemberAddress;
+loadMemberAddress();
+
 function selectedStyle() {
   return { ...designs[legacyDesign ?? design], paper: "#ffffff" };
 }
 
 function render() {
   const draft = draftFields();
-  const names = [draft.groom || "아름", draft.bride || "다운"].join(" · ");
+  const names = [draft.groom || "한아름", draft.bride || "정다운"].join(" · ");
+  const frontGreeting = draft.frontGreeting || "우리의 시작을 축복해요.";
+  const backGreeting = draft.backGreeting || "우리의 시작을 축복해요.";
   const date = draft.date && new Date(draft.date);
   const style = selectedStyle();
+  const calligraphyTheme = design === 2 ? calligraphyThemes[calligraphyIndex] : null;
   const frontArt = lineArt || (design === 0 && legacyDesign === null && exampleArt.naturalWidth ? exampleArt : null);
-  if (design === 2) renderCalligraphy(front, calligraphyThemes[calligraphyIndex], names);
+  if (design === 2) renderCalligraphy(front, calligraphyTheme, names, frontGreeting);
   else if (design === 3) renderGallery(front, galleryPhotos, frameCount, style);
   else renderFront(front, style, frontArt, names);
   renderBack(back, style, {
@@ -79,14 +114,16 @@ function render() {
     date: date ? new Intl.DateTimeFormat("ko-KR", { dateStyle: "long", timeStyle: "short" }).format(date) : "2027년 5월 22일 토요일 낮 12:00",
     venue: draft.venue || "아펠가모 광화문",
     address: draft.address || (draft.venue ? "" : "서울 종로구 종로1길 50"),
-    greeting: draft.greeting || "저희의 시작을 함께 축복해 주세요.",
+    greeting: backGreeting,
+    border: calligraphyTheme?.border === true,
+    nameFont: calligraphyTheme?.font || null,
   });
 }
 
 function chooseDesign(index) {
   design = index;
   for (const button of gallery.children) {
-    const selected = Number(button.value) === index;
+    const selected = button.value === selectedPostcard?.id;
     button.setAttribute("aria-pressed", String(selected));
     button.classList.toggle("active", selected);
   }
@@ -98,7 +135,7 @@ function chooseDesign(index) {
       canvas.height = portrait ? 1800 : 1200;
     }
   }
-  document.getElementById("postcard-format-title").textContent = formats.get(index).title;
+  document.getElementById("postcard-format-title").textContent = selectedPostcard ? selectedPostcard.name + " 엽서 제작" : formats.get(index).title;
   document.getElementById("postcard-front-caption").textContent = formats.get(index).caption;
   calligraphy.hidden = index !== 2;
   frames.hidden = index !== 3;
@@ -107,6 +144,7 @@ function chooseDesign(index) {
     ? "JPG·PNG·WebP, 장당 15MB 이하. 프레임마다 사진 한 장을 넣어 주세요."
     : "JPG·PNG·WebP, 15MB 이하. 사진은 앞면 · 아트라인으로 제작됩니다.";
   lineArt = photo && index === 0 ? makeLineArt(photo, selectedStyle(), portrait) : null;
+  if (index === 2) applyCalligraphyInputDefaults(calligraphyThemes[calligraphyIndex]);
   updateOptions();
   render();
 }
@@ -159,24 +197,50 @@ function updateOptions() {
   photoAdd.setAttribute("aria-label", `갤러리 사진 ${empty + 1} 추가`);
 }
 
+function applyCalligraphyInputDefaults(theme) {
+  const [frontText, backText] = theme.inputPhrase || theme.phrase;
+  const next = {
+    front: frontText || "",
+    back: backText || frontText || "",
+  };
+  const frontInput = form.elements.frontGreeting;
+  const backInput = form.elements.backGreeting;
+  if (!frontInput.value || frontInput.value === calligraphyInputDefaults.front) frontInput.value = next.front;
+  if (!backInput.value || backInput.value === calligraphyInputDefaults.back) backInput.value = next.back;
+  calligraphyInputDefaults = next;
+}
+
 function resetDownloads() {
   downloads.hidden = true;
 }
 
-for (const [index, format] of formats) {
+const postcardFormats = {line:0, calligraphy:2, gallery:3};
+const catalogBase = /^(localhost|127\.0\.0\.1)$/.test(location.hostname) ? "http://127.0.0.1:8787" : document.querySelector('meta[name="payment-api-url"]').content;
+let postcardRows = [];
+try {
+  const response = await fetch(catalogBase + "/api/catalog");
+  if (!response.ok) throw new Error();
+  postcardRows = (await response.json()).filter(row => row.kind === "postcard" && row.active === 1);
+  if (!postcardRows.length) gallery.textContent = "이용 가능한 엽서 테마가 없습니다.";
+} catch { gallery.textContent = "엽서 테마를 불러오지 못했습니다."; }
+selectedPostcard = postcardRows[0];
+for (const row of postcardRows) {
   const button = document.createElement("button");
   button.type = "button";
   button.className = "tab";
-  button.value = index;
-  button.textContent = format.label;
+  button.value = row.id;
+  button.textContent = row.name;
+  button.title = row.name + " · " + won.format(row.price);
   button.onclick = () => {
     resetDownloads();
     legacyDesign = null;
-    chooseDesign(index);
+    selectedPostcard = row;
+    chooseDesign(postcardFormats[row.category]);
     form.scrollIntoView({ block: "start" });
   };
   gallery.append(button);
 }
+if (!selectedPostcard) document.getElementById("postcard-studio").hidden = true;
 
 for (const [index, theme] of calligraphyThemes.entries()) {
   const button = document.createElement("button");
@@ -192,6 +256,7 @@ for (const [index, theme] of calligraphyThemes.entries()) {
   button.append(sample, theme.name);
   button.onclick = () => {
     calligraphyIndex = index;
+    applyCalligraphyInputDefaults(theme);
     resetDownloads();
     updateOptions();
     render();
@@ -199,7 +264,7 @@ for (const [index, theme] of calligraphyThemes.entries()) {
   calligraphy.querySelector(".postcard-option-grid").append(button);
 }
 
-for (const count of [2, 3]) {
+for (const count of [1, 2, 3]) {
   const button = document.createElement("button");
   button.type = "button";
   button.className = "postcard-option";
@@ -348,8 +413,14 @@ async function startCheckout() {
   const draft = draftFields();
   const quantity = Number(form.elements.quantity.value);
   const selectedPhotos = galleryPhotos.slice(0, frameCount);
+  const invalidGreeting = ["frontGreeting", "backGreeting"].find((name) => draft[name].length < 10 || draft[name].length > 15);
   if (requiredFields.some((name) => !draft[name]) || (design === 0 && !photo) || (design === 3 && selectedPhotos.some((item) => !item))) {
     status.textContent = design === 2 ? "예식 정보를 모두 입력해 주세요." : "필요한 사진을 모두 추가하고 예식 정보를 입력해 주세요.";
+    return;
+  }
+  if (invalidGreeting) {
+    status.textContent = "앞면과 뒷면 문구를 각각 10~15자로 입력해 주세요.";
+    form.elements.namedItem(invalidGreeting).focus();
     return;
   }
   resetDownloads();
@@ -360,7 +431,7 @@ async function startCheckout() {
   checkoutStatus.textContent = "결제 위젯을 불러오는 중입니다.";
   dialog.showModal();
   try {
-    const order = await callPaymentApi("orders", { product: "postcard-print", quantity, customerName: draft.shippingName, customerPhone: draft.shippingPhone, shippingAddress: draft.shippingAddress });
+    const order = await callPaymentApi("orders", { product: "postcard-print", quantity, postcardThemeId: selectedPostcard?.id, customerName: draft.shippingName, customerPhone: draft.shippingPhone, shippingAddress: draft.shippingAddress });
     if (!dialog.open) return;
     if (order.product !== "postcard-print" || order.quantity !== quantity) {
       throw new Error("제작 주문의 상품 또는 수량이 일치하지 않습니다.");
@@ -388,7 +459,7 @@ async function startCheckout() {
       fail.searchParams.set("postcard", "fail");
       try {
         session = {
-          orderId: order.orderId, token: order.token, product: order.product, quantity, format: design, draft, calligraphyIndex, frameCount,
+          orderId: order.orderId, token: order.token, product: order.product, quantity, postcardThemeId:selectedPostcard?.id, format: design, draft, calligraphyIndex, frameCount,
           galleryOrientation: orientations[3], lineArtOrientation: orientations[0], calligraphyOrientation: orientations[2],
           photo: design === 0 && photo ? photo.toDataURL("image/jpeg", 0.80) : null,
           galleryPhotos: design === 3 ? selectedPhotos.map(({ image, name }) => ({ src: image.toDataURL("image/jpeg", 0.80), name })) : [],
@@ -431,6 +502,10 @@ async function restoreImage(src) {
 
 async function restoreDraft() {
   for (const name of fields) form.elements.namedItem(name).value = session.draft[name] ?? "";
+  if (session.draft.greeting && !session.draft.frontGreeting && !session.draft.backGreeting) {
+    form.elements.frontGreeting.value = session.draft.greeting;
+    form.elements.backGreeting.value = session.draft.greeting;
+  }
   form.elements.quantity.value = String(session.quantity ?? 100);
   const wasPortraitTab = session.format === 1;
   const format = formats.has(session.format) ? session.format : 0;
@@ -445,6 +520,7 @@ async function restoreDraft() {
   for (const [index, item] of (session.galleryPhotos ?? []).entries()) {
     galleryPhotos[index] = { image: await restoreImage(item.src), name: item.name };
   }
+  selectedPostcard = postcardRows.find(row => row.id === session.postcardThemeId) || postcardRows.find(row => postcardFormats[row.category] === format);
   chooseDesign(format);
 }
 
@@ -486,13 +562,8 @@ downloads.addEventListener("click", (event) => {
   });
 });
 
-chooseDesign(0);
-const heroFront = document.getElementById("hero-postcard-front");
-function renderHeroPostcard() {
-  if (heroFront) renderFront(heroFront, { ...designs[0], paper: "#ffffff" }, exampleArt.naturalWidth ? exampleArt : null);
-}
+if (selectedPostcard) chooseDesign(postcardFormats[selectedPostcard.category]);
 exampleArt.addEventListener("load", () => {
-  renderHeroPostcard();
   render();
 }, { once: true });
 exampleArt.src = new URL("../img/postcard-line-art.png", import.meta.url).href;
@@ -500,7 +571,6 @@ Promise.allSettled([
   document.fonts.ready,
   ...calligraphyThemes.map(({ font, phrase }) => document.fonts.load(`108px ${font}`, phrase.join(" "))),
 ]).then(() => {
-  renderHeroPostcard();
   render();
 });
 resumeOrder().catch((error) => { status.textContent = error.message; });

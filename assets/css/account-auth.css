@@ -1,0 +1,43 @@
+.account-auth-dialog { width: min(420px, calc(100% - 32px)); padding: 28px; border: 0; border-radius: 18px; color: var(--ink); box-shadow: 0 22px 70px #1b2e2430; }
+.account-auth-dialog::backdrop { background: #1b2e2488; }
+.account-auth-head { display: flex; align-items: flex-start; justify-content: space-between; }
+.account-auth-eyebrow { margin: 0 0 8px; color: #879188; font-size: 11px; font-weight: 700; letter-spacing: 0.12em; }
+.account-auth-head h2 { margin: 0; font-size: 25px; }
+.account-auth-close { padding: 0; border: 0; background: none; color: var(--muted); font-size: 25px; line-height: 1; cursor: pointer; }
+.account-role-toggle { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 18px 0 0; }
+.account-role-toggle button {
+  height: 42px;
+  padding: 10px 20px;
+  border: 1px solid var(--line);
+  border-radius: 5px;
+  background: #fff;
+  color: var(--ink);
+  font: inherit;
+  font-size: 14px;
+  cursor: pointer;
+}
+.account-role-toggle button.active { background: var(--green); border-color: var(--green); color: #fff; font-weight: 700; }
+.account-auth-description { margin: 0 0 18px; color: var(--muted); font-size: 13px; }
+.account-auth-form label { display: grid; gap: 7px; margin: 14px 0; color: var(--muted); font-size: 13px; }
+.account-auth-form input { width: 100%; padding: 12px; border: 1px solid var(--line); border-radius: 8px; font: inherit; }
+.account-auth-form .primary { width: 100%; margin-top: 10px; }
+.account-auth-status { min-height: 20px; margin: 12px 0 0; color: #a14b42; font-size: 13px; }
+.account-auth-form button:disabled { cursor: wait; opacity: 0.65; }
+.account-role-toggle { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; margin: 18px 0 0; padding: 4px; border-radius: 999px; background: color-mix(in srgb, var(--line) 55%, white); }
+.account-role-toggle button {
+  height: 24px;
+  padding: 2px 12px;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--muted);
+  font: inherit;
+  font-size: 13px;
+  cursor: pointer;
+}
+.account-role-toggle button.active { background: var(--ink); color: #fff; font-weight: 400; box-shadow: 0 1px 3px #263d3426; }
+.account-role-toggle { width: 40%; margin-left: auto; }
+.account-role-toggle button.active { background: var(--green); }
+.account-auth-field-message { display: none; align-items: center; gap: 5px; margin: 0; color: var(--muted); font-size: 13px; }
+.account-auth-field-message.is-visible { display: flex; }
+.account-auth-field-message span { display: inline-flex; align-items: center; justify-content: center; width: 16px; height: 16px; border-radius: 50%; background: var(--green); color: #fff; font-size: 11px; font-weight: 700; line-height: 1; }

@@ -1,4 +1,3 @@
-import catalog from "../assets/js/themes.json" with { type: "json" };
 import { currentUser } from "./auth.js";
 
 const orderIdPattern = /^[a-f0-9-]{36}$/;
@@ -26,10 +25,10 @@ export async function paymentRequest(request, env, path) {
       }
       return Response.json({ error: "실물 초대장 제작 결제는 아직 준비 중입니다." }, { status: 503 });
     }
-    const theme = catalog.find(({ id }) => id === body.themeId);
-    const product = body.product === "postcard"
-      ? { product: "postcard", amount: 29000, orderName: "라인아트 웨딩 엽서 디지털 파일" }
-      : theme && { themeId: theme.id, amount: theme.price, orderName: theme.name };
+    const postcard = body.product === "postcard";
+    const id = postcard ? body.postcardThemeId ?? 4 : body.themeId;
+    const theme = await env.DB.prepare("SELECT id,name,price FROM themes WHERE id=? AND kind=? AND active=1").bind(String(id), postcard ? "postcard" : "invitation").first();
+    const product = theme && { ...(postcard ? { product: "postcard" } : { themeId: Number(theme.id) }), amount: theme.price, orderName: theme.name };
     if (!product) return Response.json({ error: "상품을 찾을 수 없습니다." }, { status: 400 });
     const orderId = crypto.randomUUID();
       return env.PAYMENT_ORDERS.getByName(orderId).fetch("https://order.internal/create", {

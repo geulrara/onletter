@@ -1,16 +1,17 @@
 .preview-device[data-theme="1"] { --card-bg: #fffaf4; --card-ink: #543b32; --card-accent: #795746; --card-border: #e8d7ca; --card-soft: #f3e8dd; }
 .invite.theme-type-02 { padding: 0 !important; background: #fff; justify-content: flex-end; color: white; }
 .theme-type-02 .cover {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
   background:
     linear-gradient(0deg, #0009, transparent 55%),
-    var(--theme-cover-image, url("https://images.unsplash.com/photo-1520854221256-17451cc331bf?auto=format&fit=crop&w=600&q=80")) center/cover;
+    var(
+        --theme-cover-image,
+        url("https://images.unsplash.com/photo-1520854221256-17451cc331bf?auto=format&fit=crop&w=600&q=80")
+      )
+      center/cover;
 }
-.theme-type-02 .names, .theme-type-02 .date { position: relative; bottom: 50px; z-index: 1; text-shadow: 0 1px 3px #0008; }
-.theme-type-02 .names { margin: 14px 0 5px !important; }
+.theme-type-02 .cover-position {position: relative;bottom: 40px;z-index: 1;text-shadow: 0 1px 3px #0008;}
+.theme-type-02 .cover-text--names { font-size: 16px; margin: 5px 0 !important; }
+.theme-type-02 .cover-text--date { font-size: 10px; margin: 0 !important; }
 .preview-page.preview-page--photo-cover { position: relative; display: block; overflow: hidden; padding: 0; background: var(--card-bg); text-align: left; }
 .preview-page--photo-cover > .invite.theme-type-02 { width: 100%; height: 100%; margin: 0; padding: 0; border-radius: inherit; box-shadow: none; }
 .preview-page--photo-cover .theme-type-02 .cover { border-radius: inherit; }

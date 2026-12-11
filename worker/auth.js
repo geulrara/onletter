@@ -22,7 +22,7 @@ export async function hashPassword(password, salt = toBase64(crypto.getRandomVal
 }
 
 export function sessionCookie(token, maxAge = SESSION_DAYS * 86400) {
-  return `onletter_session=${encodeURIComponent(token)}; Max-Age=${maxAge}; Path=/; HttpOnly; Secure; SameSite=Lax`;
+  return `onletter_session=${encodeURIComponent(token)}; Max-Age=${maxAge}; Path=/; HttpOnly; Secure; SameSite=None; Partitioned`;
 }
 
 export function readSessionToken(request) {
