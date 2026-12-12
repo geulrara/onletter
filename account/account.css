@@ -1,5 +1,5 @@
-:root { --ink: #263d34; --muted: #788179; --line: #e5e7df; --bg: #f7f8f2; --accent: #345b47; --soft: #edf4ec; }
-* { box-sizing: border-box; }
+:root { --muted: #788179; --bg: #f7f8f2; --accent: #345b47; --soft: #edf4ec; }
+
 [hidden] { display: none !important; }
 body { min-height: 100vh; margin: 0; display: flex; flex-direction: column; background: var(--bg); color: var(--ink); font-family: "Noto Sans KR", Arial, sans-serif; }
 .account-shell { width: min(720px, calc(100% - 32px)); margin: 0 auto; padding: 36px 0; }
@@ -27,7 +27,7 @@ input { padding: 12px; border: 1px solid var(--line); border-radius: 8px; font: 
 .list-item { padding: 14px; border: 1px solid var(--line); border-radius: 10px; }
 .status { display: inline-block; margin-top: 8px; padding: 5px 9px; border-radius: 99px; background: var(--soft); color: var(--accent); font-size: 12px; }
 .footer-copyright { padding: 0 22px 20px; color: #8b9188; font-size: 12px; text-align: center; }
-.site-footer { width: 100%; padding: 30px 22px; display: flex; flex-wrap: wrap; justify-content: space-between; gap: 20px; background: var(--accent); color: #e5eee8; font-size: 12px; }
+
 .footer-logo img { display: block; height: 22px; width: auto; filter: brightness(0) invert(1); }
 .footer-logo p { margin: 12px 0; }
 .footer-legal { display: flex; gap: 8px; }

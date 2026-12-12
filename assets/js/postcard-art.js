@@ -158,7 +158,16 @@ export function renderFront(canvas, style, art, names = "한아름 · 정다운"
   const ctx = paper(canvas, style);
   const scale = canvas.width / 1800;
   if (art) {
-    drawCover(ctx, art, 0, 0, canvas.width, canvas.height);
+    if (textSizes.containArt) {
+      const scale = Math.min(canvas.width / art.width, canvas.height / art.height);
+      const width = art.width * scale;
+      const height = art.height * scale;
+      ctx.fillStyle = "#fff";
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+      ctx.drawImage(art, (canvas.width - width) / 2, (canvas.height - height) / 2, width, height);
+    } else {
+      drawCover(ctx, art, 0, 0, canvas.width, canvas.height);
+    }
   } else {
     ctx.save();
     ctx.translate(245 * scale, canvas.height / 2 - 555 * scale);

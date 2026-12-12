@@ -101,10 +101,10 @@
       if (role === "user" && result.user?.role === "admin") throw new Error("회원 계정으로 로그인해 주세요.");
       if (role === "admin") {
         sessionStorage.setItem("onletter-admin", result.user.loginId);
-        location.assign("./admin/");
+        location.assign("./admin/index.html");
       } else {
         sessionStorage.setItem("onletter-user", result.user.loginId);
-        location.assign("./account/");
+        location.assign("./account/index.html");
       }
     } catch (error) {
       status.textContent = error.message;

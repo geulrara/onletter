@@ -2,9 +2,10 @@ window.OnletterThemeModules = window.OnletterThemeModules || {};
 window.OnletterThemeModules[1] = {
   photoCover: true,
   decorateArt(markup, theme, escapeHtml) {
+    const coverUrl = new URL(theme.cover.image, document.baseURI).href;
     return markup.replace(
       '<div class="cover"',
-      `<div class="cover" style="--theme-cover-image: url(&quot;${escapeHtml(theme.cover.image)}&quot;)"`,
+      `<div class="cover" style="--theme-cover-image: url(&quot;${escapeHtml(coverUrl)}&quot;)"`,
     );
   },
   renderOpening({ theme, names, art }) {

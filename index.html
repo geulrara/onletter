@@ -1,6 +1,12 @@
 <!doctype html>
 <html lang="ko">
   <head>
+    <script>
+      if (["onletter.store", "www.onletter.store"].includes(location.hostname) && location.pathname.endsWith(".html")) {
+        const path = location.pathname.replace(/\/index\.html$/, "/").replace(/\.html$/, "");
+        history.replaceState(history.state, "", path + location.search + location.hash);
+      }
+    </script>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width,initial-scale=1" />
     <meta name="payment-api-url" content="https://onletter-geocode.onletter.workers.dev" />
@@ -10,18 +16,18 @@
     <meta name="description" content="결혼식·돌잔치·파티를 위한 모바일 초대장과 사진 엽서 초대장을 온레터에서 만들어 보세요. 테마 선택부터 미리보기, 링크 공유와 엽서 제작까지 한곳에서 제공합니다." />
     <meta name="robots" content="index,follow,max-image-preview:large" />
     <meta name="theme-color" content="#345b47" />
-    <link rel="canonical" href="https://geulrara.github.io/onletter/" />
+    <link rel="canonical" href="https://onletter.store/" />
     <meta property="og:type" content="website" />
     <meta property="og:site_name" content="온레터" />
     <meta property="og:locale" content="ko_KR" />
     <meta property="og:title" content="온레터 | 모바일 초대장과 사진 엽서 초대장" />
     <meta property="og:description" content="결혼식·돌잔치·파티 초대장을 테마로 만들고, 모바일 링크와 사진 엽서로 소중한 사람에게 전하세요." />
-    <meta property="og:url" content="https://geulrara.github.io/onletter/" />
-    <meta property="og:image" content="https://geulrara.github.io/onletter/assets/img/logo_symbol.png" />
+    <meta property="og:url" content="https://onletter.store/" />
+    <meta property="og:image" content="https://onletter.store/assets/img/logo_symbol.png" />
     <meta name="twitter:card" content="summary" />
     <meta name="twitter:title" content="온레터 | 모바일 초대장과 사진 엽서 초대장" />
     <meta name="twitter:description" content="결혼식·돌잔치·파티 초대장을 모바일 링크와 사진 엽서로 만들어 보세요." />
-    <meta name="twitter:image" content="https://geulrara.github.io/onletter/assets/img/logo_symbol.png" />
+    <meta name="twitter:image" content="https://onletter.store/assets/img/logo_symbol.png" />
     <script type="application/ld+json">
       {
         "@context": "https://schema.org",
@@ -30,7 +36,7 @@
             "@type": "WebSite",
             "name": "온레터",
             "alternateName": "소중한네시간 온레터",
-            "url": "https://geulrara.github.io/onletter/",
+            "url": "https://onletter.store/",
             "inLanguage": "ko-KR",
             "description": "결혼식·돌잔치·파티를 위한 모바일 초대장과 사진 엽서 초대장 제작 서비스"
           },
@@ -38,8 +44,8 @@
             "@type": "Organization",
             "name": "소중한네시간",
             "alternateName": "온레터",
-            "url": "https://geulrara.github.io/onletter/",
-            "logo": "https://geulrara.github.io/onletter/assets/img/logo_symbol.png",
+            "url": "https://onletter.store/",
+            "logo": "https://onletter.store/assets/img/logo_symbol.png",
             "email": "geulrara@kakao.com",
             "areaServed": { "@type": "Country", "name": "대한민국" },
             "knowsAbout": ["모바일 초대장", "웨딩 초대장", "돌잔치 초대장", "사진 엽서 초대장"]
@@ -76,17 +82,19 @@
       }
     </script>
     <link rel="icon" type="image/png" href="./assets/img/logo_symbol.png" />
-    <link rel="stylesheet" href="./assets/css/style.css?v=postcard-card-bg" />
-    <link rel="stylesheet" href="./assets/css/postcards.css?v=preview-border" />
+    <link rel="stylesheet" href="./assets/css/common/common.css" />
+    <link rel="stylesheet" href="./assets/css/pages/style.css?v=postcard-card-bg" />
+    <link rel="stylesheet" href="./assets/css/components/postcards.css?v=preview-border" />
     <link
       rel="stylesheet"
       href="https://fonts.googleapis.com/css2?family=East+Sea+Dokdo&family=Gowun+Batang&family=Nanum+Brush+Script&family=Nanum+Pen+Script&display=swap" />
-    <link rel="stylesheet" href="./assets/css/type_01.css" />
-    <link rel="stylesheet" href="./assets/css/type_02.css" />
-    <link rel="stylesheet" href="./assets/css/type_03.css?v=warm-paper" />
-    <link rel="stylesheet" href="./assets/css/type_04.css" />
-    <link rel="stylesheet" href="./assets/css/account-auth.css" />
+    <link rel="stylesheet" href="./assets/css/themes/type_01.css" />
+    <link rel="stylesheet" href="./assets/css/themes/type_02.css" />
+    <link rel="stylesheet" href="./assets/css/themes/type_03.css?v=warm-paper" />
+    <link rel="stylesheet" href="./assets/css/themes/type_04.css" />
+    <link rel="stylesheet" href="./assets/css/components/account-auth.css" />
     <script defer src="./assets/js/login-id.js"></script>
+
   </head>
   <body>
     <div id="app">
@@ -278,7 +286,8 @@
                   <option value="500">500장</option>
                 </select>
               </label>
-              <button class="primary cta wide" type="submit" id="postcard-order">초대장 제작 결제하기</button>
+              <p id="postcard-order-price" class="price" aria-live="polite"></p>
+              <button class="primary cta wide" type="submit" id="postcard-order" aria-describedby="postcard-order-price">이 엽서로 주문하기</button>
               <p class="postcard-help" id="postcard-status" role="status"></p>
             </form>
             <div class="postcard-previews">
@@ -358,19 +367,21 @@
       </main>
       <div class="footer-copyright">Copyright © 2026 소중한네시간. All rights reserved.</div>
       <footer class="site-footer">
-        <div class="footer-logo">
-          <img src="./assets/img/logo.svg" alt="소중한네시간" height="22" />
-          <p>온레터 | 마음을 담아, 오래 기억될 초대.</p>
-          <nav class="footer-legal" aria-label="정책 및 약관">
-            <a href="./privacy.html" data-policy>개인정보취급방침</a>
-            <a href="./terms.html" data-policy>이용약관</a>
-          </nav>
+        <div class="site-footer-inner">
+          <div class="footer-logo">
+            <img src="./assets/img/logo.svg" alt="소중한네시간" height="22" />
+            <p>온레터 | 마음을 담아, 오래 기억될 초대.</p>
+            <nav class="footer-legal" aria-label="정책 및 약관">
+              <a href="./privacy.html" data-policy>개인정보취급방침</a>
+              <a href="./terms.html" data-policy>이용약관</a>
+            </nav>
+          </div>
+          <ul class="footer-business">
+            <li>소중한네시간 | 사업자번호 632-53-00856</li>
+            <li>대표 정인영 | 문의 geulrara@kakao.com</li>
+            <li>통신판매신고 : 제 2024-부천원미-1874 호</li>
+          </ul>
         </div>
-        <ul class="footer-business">
-          <li>소중한네시간 | 사업자번호 632-53-00856</li>
-          <li>대표 정인영 | 문의 geulrara@kakao.com</li>
-          <li>통신판매신고 : 제 2024-부천원미-1874 호</li>
-        </ul>
       </footer>
     </div>
     <dialog class="policy-dialog" id="policy-dialog" aria-labelledby="policy-title">

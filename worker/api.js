@@ -1,4 +1,5 @@
 import { createSession, currentUser, digest, hashPassword, sessionCookie } from "./auth.js";
+import { generateIllustration } from "./postcard-illustration.js";
 
 import { sendAccountEmail, emailVerification, normalizedEmail } from "./email-verification.js";
 
@@ -68,19 +69,44 @@ export async function apiRequest(request, env, path) {
   requireDb(env);
   const body = await request.json().catch(() => ({}));
   const user = await currentUser(request, env);
+  if (path === "/postcard/illustration" && request.method === "POST") {
+    if (!user) return json({ error: "AI 엽서를 만들려면 로그인해 주세요." }, 401);
+    return generateIllustration(body, env);
+  }
   if (path === "/catalog" && request.method === "GET") {
-    const result = await env.DB.prepare("SELECT id,kind,name,category,price,active FROM themes WHERE active = 1 OR kind = 'invitation' ORDER BY CAST(id AS INTEGER)").all();
+    const result = await env.DB.prepare("SELECT themes.*,background,ink,sale_price FROM themes LEFT JOIN theme_designs ON theme_designs.theme_id=id LEFT JOIN theme_discounts ON theme_discounts.theme_id=id WHERE active = 1 OR kind = 'invitation' ORDER BY CAST(id AS INTEGER)").all();
     return json(result.results);
   }
   if (path === "/admin/catalog" || /^\/admin\/catalog\/\d+$/.test(path)) {
     if (user?.role !== "admin") return json({ error: "관리자 로그인이 필요합니다." }, 403);
     if (path === "/admin/catalog" && request.method === "GET") {
-      return json((await env.DB.prepare("SELECT * FROM themes WHERE active >= 0 ORDER BY CAST(id AS INTEGER)").all()).results);
+      return json((await env.DB.prepare("SELECT themes.*,background,ink,sale_price FROM themes LEFT JOIN theme_designs ON theme_designs.theme_id=id LEFT JOIN theme_discounts ON theme_discounts.theme_id=id WHERE active >= 0 ORDER BY CAST(id AS INTEGER)").all()).results);
     }
-    if (path === "/admin/catalog" && request.method === "POST") {
+    const editing = path !== "/admin/catalog" && request.method === "PATCH" && body.name !== undefined;
+    if (editing || (path === "/admin/catalog" && request.method === "POST")) {
+      const id = path.split("/").pop();
+      if (editing) {
+        const stored = await env.DB.prepare("SELECT kind FROM themes WHERE id=? AND active>=0").bind(id).first();
+        if (!stored) return json({error:"테마를 찾을 수 없습니다."},404);
+        body.kind = stored.kind;
+      }
       const categories = body.kind === "invitation" ? ["wedding","baby","party"] : body.kind === "postcard" ? ["line","calligraphy","gallery"] : [];
       if (!categories.includes(body.category) || typeof body.name !== "string" || !body.name.trim() || body.name.length > 40 || !Number.isSafeInteger(body.price) || body.price < 0) return json({ error: "테마 정보를 확인해 주세요." }, 400);
-      await env.DB.prepare("INSERT INTO themes(id,kind,name,category,price) SELECT CAST(COALESCE(MAX(CAST(id AS INTEGER)),6)+1 AS TEXT),?,?,?,? FROM themes").bind(body.kind,body.name.trim(),body.category,body.price).run();
+      const sale = body.sale_price ?? null;
+      if (sale !== null && (!Number.isSafeInteger(sale) || sale < 0 || sale >= body.price)) return json({error:"할인가는 정가보다 낮은 0 이상의 정수로 입력해 주세요."},400);
+      if (editing) {
+        const colors = [body.background, body.ink];
+        if (!colors.every(color => typeof color === "string" && (color === "" || /^#[0-9a-f]{6}$/i.test(color)))) return json({error:"색상은 #RRGGBB 형식으로 입력해 주세요."},400);
+        await env.DB.batch([
+          env.DB.prepare("UPDATE themes SET name=?,category=?,price=? WHERE id=? AND active>=0").bind(body.name.trim(),body.category,body.price,id),
+          env.DB.prepare("INSERT INTO theme_designs(theme_id,background,ink) VALUES(?,?,?) ON CONFLICT(theme_id) DO UPDATE SET background=excluded.background,ink=excluded.ink").bind(id,...colors),
+          sale === null ? env.DB.prepare("DELETE FROM theme_discounts WHERE theme_id=?").bind(id) : env.DB.prepare("INSERT OR REPLACE INTO theme_discounts(theme_id,sale_price) VALUES(?,?)").bind(id,sale)
+        ]);
+        return json({ok:true});
+      }
+      const insert = env.DB.prepare("INSERT INTO themes(id,kind,name,category,price) SELECT CAST(COALESCE(MAX(CAST(id AS INTEGER)),6)+1 AS TEXT),?,?,?,? FROM themes").bind(body.kind,body.name.trim(),body.category,body.price);
+      if (sale === null) await insert.run();
+      else await env.DB.batch([insert,env.DB.prepare("INSERT INTO theme_discounts(theme_id,sale_price) SELECT id,? FROM themes WHERE rowid=last_insert_rowid()").bind(sale)]);
       return json({ ok: true },201);
     }
     if (path !== "/admin/catalog" && (request.method === "DELETE" || (request.method === "PATCH" && typeof body.active === "boolean"))) {

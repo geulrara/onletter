@@ -8,7 +8,7 @@ const invites=()=>read("onletter-invites",[]),orders=()=>read(keys.payments,[]);
 const money=value=>`${Number(value||0).toLocaleString("ko-KR")}원`;
 const esc=value=>String(value??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 function render(){const list=invites(),paid=orders();document.getElementById("stats").innerHTML=[["저장된 초대장",list.length],["활성 초대장 테마",themes.filter(x=>x.active).length],["엽서 테마",postcards.length],["결제·배송 건",paid.length]].map(x=>`<div class="stat"><span class="stat-label">${x[0]}</span><strong class="stat-value">${x[1]}</strong></div>`).join("");document.getElementById("recent-invitations").innerHTML=list.slice(0,5).map(x=>`<div class="list-item"><span><b>${esc(x.names)}</b><br><span class="notice">${esc(x.title||"초대장")} · ${esc((x.date||"").replace("T"," "))}</span></span><span class="status">${categoryLabel[x.category||"wedding"]||"초대장"}</span></div>`).join("")||'<p class="notice">아직 저장된 초대장이 없습니다.</p>';document.getElementById("shipping-summary").innerHTML=paid.slice(0,5).map(x=>`<div class="list-item"><span><b>${esc(x.name||x.names||"고객")}</b><br><span class="notice">${esc(x.carrier||"배송 정보 입력 전")} ${esc(x.tracking||"")}</span></span><span class="status">${esc(x.status||"결제 완료")}</span></div>`).join("")||'<p class="notice">배송 이력이 없습니다.</p>';renderThemes("invitation-themes",themes,"themes");renderThemes("postcard-themes",postcards,"postcards");renderPayments(paid)}
-function renderThemes(id,list,key){document.getElementById(id).innerHTML=list.map(x=>`<tr><td><b>${esc(x.name)}</b></td><td>${categoryLabel[x.category]||x.category}</td><td>${money(x.price)}</td><td><span class="status">${x.active?"사용 중":"숨김"}</span></td><td class="actions"><button data-toggle="${key}" data-id="${x.id}">${x.active?"숨기기":"사용하기"}</button><button data-delete="${key}" data-id="${x.id}">삭제</button></td></tr>`).join("")}
+function renderThemes(id,list,key){document.getElementById(id).innerHTML=list.map(x=>`<tr><td><b>${esc(x.name)}</b></td><td>${categoryLabel[x.category]||x.category}</td><td>${money(x.price)}</td><td>${x.sale_price == null ? "—" : money(x.sale_price)}</td><td><span class="status">${x.active?"사용 중":"숨김"}</span></td><td class="actions"><button data-edit="${key}" data-id="${x.id}">수정</button><button data-toggle="${key}" data-id="${x.id}">${x.active?"숨기기":"사용하기"}</button><button data-delete="${key}" data-id="${x.id}">삭제</button></td></tr>`).join("")}
 function renderPayments(list){document.getElementById("payments").innerHTML=list.map((x,i)=>`<tr><td>${esc(x.paidAt||x.date||"-")}</td><td><b>${esc(x.name||x.names||"-")}</b></td><td>${esc(x.product||"엽서")}</td><td>${esc(x.address||"배송지 입력 전")}</td><td><input data-shipping-field="carrier" data-index="${i}" value="${esc(x.carrier||"")}" placeholder="택배사" /><input data-shipping-field="tracking" data-index="${i}" value="${esc(x.tracking||"")}" placeholder="운송장번호" /></td><td><select data-payment-status="${i}"><option ${!x.status||x.status==="결제 완료"?"selected":""}>결제 완료</option><option ${x.status==="제작 중"?"selected":""}>제작 중</option><option ${x.status==="출고 완료"?"selected":""}>출고 완료</option><option ${x.status==="배송 중"?"selected":""}>배송 중</option><option ${x.status==="배송 완료"?"selected":""}>배송 완료</option></select></td></tr>`).join("")||'<tr><td colspan="6" class="notice">결제 이력이 없습니다.</td></tr>'}
 const catalogBase = /^(localhost|127\.0\.0\.1)$/.test(location.hostname) ? "http://127.0.0.1:8787" : "https://onletter-geocode.onletter.workers.dev";
 async function catalogRequest(path = "", method = "GET", data) {
@@ -22,20 +22,36 @@ async function refreshCatalog() {
   postcards = rows.filter(row => row.kind === "postcard");
   render();
 }
-function openThemeDialog(key) {
+function openThemeDialog(key, item) {
   const form = document.getElementById("theme-form"), dialog = document.getElementById("theme-dialog");
   form.reset();
   const postcard = key === "postcards";
   form.elements.category.replaceChildren(...(postcard ? ["line","calligraphy","gallery"] : ["wedding","baby","party"]).map(key => new Option(categoryLabel[key], key)));
-  dialog.showModal();
+  form.querySelector("h2").textContent = item ? "테마 수정" : "테마 등록";
+  document.getElementById("theme-design-fields").hidden = !item;
+  if (item) {
+    for (const field of ["name","category","price","sale_price","background","ink"]) form.elements.namedItem(field).value = item[field] ?? "";
+  }
+  const panel = document.querySelector(key === "postcards" ? "#view-postcards .panel" : "#view-invitations .panel");
+  const closeEditor = () => {
+    if (dialog.open) dialog.close();
+    dialog.append(form);
+  };
+  if (item) {
+    panel.prepend(form);
+    form.elements.namedItem("name").focus();
+  } else {
+    dialog.append(form);
+    dialog.showModal();
+  }
   form.onsubmit = async event => {
     event.preventDefault();
-    if (event.submitter?.value === "cancel") return dialog.close();
+    if (event.submitter?.value === "cancel") return closeEditor();
     const data = Object.fromEntries(new FormData(form));
     event.submitter.disabled = true;
     try {
-      await catalogRequest("", "POST", {...data, price:Number(data.price), kind:postcard ? "postcard" : "invitation"});
-      dialog.close();
+      await catalogRequest(item ? "/"+item.id : "", item ? "PATCH" : "POST", {...data, sale_price:data.sale_price === "" ? null : Number(data.sale_price), price:Number(data.price), kind:postcard ? "postcard" : "invitation"});
+      closeEditor();
       await refreshCatalog();
     } catch (error) { alert(error.message); } finally { event.submitter.disabled = false; }
   };
@@ -45,6 +61,7 @@ document.body.onclick = async event => {
   const button = event.target.closest("button");
   if (!button) return;
   const {go,add,toggle,id} = button.dataset;
+  if (button.dataset.edit) return openThemeDialog(button.dataset.edit, [...themes,...postcards].find(item => item.id === id));
   if (go) document.querySelector('[data-view="'+go+'"]').click();
   if (add) openThemeDialog(add === "postcard" ? "postcards" : "themes");
   if (!toggle && !button.dataset.delete) return;

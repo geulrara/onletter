@@ -6,3 +6,4 @@ ADMIN_INITIAL_PASSWORD="set-a-local-admin-password"
 # Resend: use an address on a verified sending domain
 RESEND_API_KEY=
 EMAIL_FROM=
+GEMINI_API_KEY=

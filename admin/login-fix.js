@@ -19,7 +19,7 @@ if (adminLoginForm) {
         throw new Error(result.error || "관리자 계정 또는 로그인 정보가 올바르지 않습니다.");
       }
       sessionStorage.setItem("onletter-admin", result.user.loginId);
-      location.replace("./");
+      location.replace("./index.html");
     } catch (error) {
       status.textContent = error.message;
     }

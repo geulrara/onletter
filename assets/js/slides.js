@@ -83,8 +83,8 @@ function art(t, d) {
     .replace(/\{\{title\}\}/g, esc(t.title))
     .replace(/\{\{flower\}\}/g, esc(t.flower))
     .replace(/\{\{names\}\}/g, esc(d?.names || "아름 그리고 다운"))
-    .replace(/\{\{date\}\}/g, esc(d?.date || "2027. 05. 22. SAT 12:00"))
-    .replace(/\{\{venue\}\}/g, esc(d?.venue || "소중한 당신을 초대합니다"));
+    .replace(/\{\{date\}\}/g, esc(d?.date ?? "2027. 05. 22. SAT 12:00"))
+    .replace(/\{\{venue\}\}/g, () => esc(d?.venue ?? "소중한 당신을 초대합니다"));
   const module = themeModules[t.templateId];
   if (typeof module?.decorateArt === "function") return module.decorateArt(markup, t, esc);
   return markup;
@@ -128,6 +128,9 @@ function renderHeroThemes() {
     }, 350);
   }, 5000);
 }
+function themePrice(theme) {
+  return theme.sale_price == null ? money(theme.price) : `<del aria-label="정가">${money(theme.price)}</del> <strong class="sale-price" aria-label="할인가">${money(theme.sale_price)}</strong>`;
+}
 function render() {
   const list = Array.from(themes.values()).filter(
     (t) => t.active === 1 && (filter === "all" || (filter === "saved" ? favorites.includes(t.id) : t.cat === filter)),
@@ -136,7 +139,7 @@ function render() {
     ? list
         .map(
           (t) =>
-            `<article class="card"><div class="thumb ${t.style === "photo-invite" ? "" : t.style}" data-preview-theme="${t.id}" role="button" tabindex="0" aria-label="${esc(t.name)} 미리보기">${t.tag ? `<span class="badge">${t.tag}</span>` : ""}<button class="heart" data-favorite-theme="${t.id}" aria-label="${esc(t.name)} 찜하기" aria-pressed="${favorites.includes(t.id)}">${favorites.includes(t.id) ? "♥" : "♡"}</button>${art(t)}</div><div class="card-info"><h3>${esc(t.name)}</h3><p>${t.en} · ${t.cat === "wedding" ? "웨딩" : t.cat === "baby" ? "돌잔치" : "파티 · 모임"}</p><span class="price">${money(t.price)}</span><button class="preview-btn" data-preview-theme="${t.id}">미리보기</button></div></article>`,
+            `<article class="card"><div class="thumb ${t.style === "photo-invite" ? "" : t.style}" data-preview-theme="${t.id}" role="button" tabindex="0" aria-label="${esc(t.name)} 미리보기">${t.tag ? `<span class="badge">${t.tag}</span>` : ""}<button class="heart" data-favorite-theme="${t.id}" aria-label="${esc(t.name)} 찜하기" aria-pressed="${favorites.includes(t.id)}">${favorites.includes(t.id) ? "♥" : "♡"}</button>${art(t)}</div><div class="card-info"><h3>${esc(t.name)}</h3><p>${t.en} · ${t.cat === "wedding" ? "웨딩" : t.cat === "baby" ? "돌잔치" : "파티 · 모임"}</p><span class="price">${themePrice(t)}</span><button class="preview-btn" data-preview-theme="${t.id}">미리보기</button></div></article>`,
         )
         .join("")
     : filter !== "saved" ? "<p>등록된 테마가 없습니다.</p>" : "<p>아직 찜한 테마가 없어요. 마음에 드는 테마의 하트를 눌러보세요.</p>";
@@ -153,6 +156,12 @@ function show(title, html) {
 }
 function layout(html) {
   return `<div class="workflow"><div class="preview-panel">${art(themes.get(current))}</div><div>${html}</div></div>`;
+}
+function checkoutLayout(html) {
+  const source = document.getElementById("preview-page");
+  const width = source?.getBoundingClientRect().width || 480;
+  const templateId = themes.get(current).templateId;
+  return `<div class="workflow checkout-workflow" style="--checkout-page-width:${width}px"><div class="checkout-frame"><div class="preview-device checkout-phone" data-theme="${templateId}" tabindex="0" role="region" aria-label="완성된 초대장 스크롤 미리보기"></div></div><div>${html}</div></div>`;
 }
 function paymentSessionKey(themeId) {
   return `onletter-payment-${themeId}`;
@@ -183,17 +192,46 @@ async function checkout() {
   const theme = themes.get(themeId);
   show(
     "결제하기",
-    layout(
-      `<h3>${esc(theme.name)}</h3><p class="notice" id="checkout-status" role="status">결제 위젯을 불러오는 중입니다.</p><div id="payment-methods"></div><div id="payment-agreement"></div><button class="primary wide" type="button" id="request-payment" disabled>결제하기</button>`,
+    checkoutLayout(
+      `<h3>${esc(theme.name)}</h3><p class="notice" id="checkout-status" role="status">결제 위젯을 불러오는 중입니다.</p><div id="payment-methods"></div><div id="payment-agreement"></div><button class="primary cta wide" type="button" id="request-payment" disabled>결제하기</button>`,
     ),
   );
+  modal.addEventListener("close", () => {
+    const source = document.getElementById("preview-page");
+    if (source?.querySelector(".preview-guestbook")) renderPreviewContent();
+  }, { once: true });
+  const phone = modal.querySelector(".checkout-phone");
+  previewSections.forEach((title, index) => {
+    const page = document.createElement("article");
+    page.className = "preview-page" + (index ? " preview-page--top-aligned" : "");
+    page.setAttribute("aria-label", title);
+    phone.append(page);
+    renderPreviewContent(page, index, true);
+    page.querySelectorAll(".preview-cover-upload,.preview-cover-input,[data-preview-upload],.preview-gallery-input,[data-remove-photo]").forEach(control => control.remove());
+    page.querySelectorAll("[id]").forEach(node => node.removeAttribute("id"));
+  });
+  if (window.gsap && window.IntersectionObserver && !matchMedia("(prefers-reduced-motion: reduce)").matches) {
+    const observer = new IntersectionObserver(entries => {
+      for (const { target, isIntersecting } of entries) {
+        if (!isIntersecting) continue;
+        observer.unobserve(target);
+        window.gsap.from(Array.from(target.children), {
+          y: 32, opacity: 0, duration: 0.65, stagger: 0.1, ease: "power2.out",
+        });
+      }
+    }, { root: phone, threshold: 0.01 });
+    phone.querySelectorAll(":scope > article").forEach(page => observer.observe(page));
+    modal.addEventListener("close", () => observer.disconnect(), { once: true });
+  }
   const status = document.getElementById("checkout-status");
   const button = document.getElementById("request-payment");
   try {
-    if (!window.TossPayments) throw new Error("토스페이먼츠 위젯을 불러오지 못했습니다. 새로고침해 주세요.");
+    const { loadSdk } = await import("./payment-sdk.js");
+    const TossPayments = await loadSdk();
+    if (!button.isConnected || !modal.open) return;
     const order = await callPaymentApi("orders", { themeId });
     if (!button.isConnected || !modal.open) return;
-    const widgets = window.TossPayments(order.clientKey).widgets({ customerKey: window.TossPayments.ANONYMOUS });
+    const widgets = TossPayments(order.clientKey).widgets({ customerKey: TossPayments.ANONYMOUS });
     await widgets.setAmount({ currency: "KRW", value: order.amount });
     if (!button.isConnected || !modal.open) return;
     await Promise.all([
@@ -394,7 +432,7 @@ function complete(d) {
 }
 function myInvites() {
   if (!sessionStorage.getItem("onletter-user")) {
-    location.assign("./account/");
+    location.assign("./account/index.html");
     return;
   }
   cleanExpiredInvitations();
@@ -506,6 +544,12 @@ let invitationPreview;
 let previewGalleryResizeObserver;
 const defaultPreviewNames = ["아름", "다운"];
 
+function contactInputs(index, name = "") {
+  const label = ["신랑", "신부"][index] || `연락처 ${index + 1} 이름`;
+  return `<label class="field">${label}<input data-contact-name="${index}" maxlength="30" value="${esc(name)}"></label>
+    <label class="field">전화번호<input type="tel" data-contact-phone="${index}" maxlength="20" placeholder="예) 010-1234-5678"></label>`;
+}
+
 function invitationPreviewNames() {
   return invitationPreview.values.map((value, index) => value.trim() || defaultPreviewNames[index]);
 }
@@ -520,6 +564,7 @@ function preview(id) {
     photos: previewPhotos.slice(0, 4).map((photo) => ({ ...photo })),
     photoCursor: 4,
     values: [...defaultPreviewNames],
+    contacts: defaultPreviewNames.map(name => ({ name, phone: "" })),
     location: {
       venue: "아펠가모 광화문 B2 로스타뉴홀",
       address: "서울 종로구 종로1길 50",
@@ -548,13 +593,21 @@ function preview(id) {
       <div class="preview-settings">
         <div class="preview-intro">
           <h3>${esc(theme.name)}</h3>
-          <p class="notice">이름을 입력하면 샘플 초대장에 바로 반영됩니다.</p>
+          <p class="notice" id="preview-name-help">이름을 입력하면 샘플 초대장에 바로 반영됩니다.</p>
           <nav class="preview-index" aria-label="미리보기 페이지 선택">
             ${previewSectionLabels.map((title, index) => `<button type="button" data-preview-page="${index}">${title}</button>`).join("")}
           </nav>
-          <div class="fields">
-            <label class="field">첫 번째 이름<input id="preview-name-0" maxlength="30" value="아름"></label>
-            <label class="field">두 번째 이름<input id="preview-name-1" maxlength="30" value="다운"></label>
+          <div id="preview-gallery-field" class="field" hidden>
+            갤러리 사진
+            <button class="preview-gallery-add" data-preview-upload type="button" aria-label="갤러리 사진 추가"><span aria-hidden="true"></span></button>
+          </div>
+          <div class="fields" id="preview-name-fields">
+            ${defaultPreviewNames.map((name, index) => contactInputs(index, name)).join("")}
+          </div>
+          <button class="outline" type="button" id="preview-add-contact">연락처 추가</button>
+          <div class="fields" id="preview-opening-fields">
+            <label class="field">행사 날짜와 시간<input id="preview-datetime" type="datetime-local" value="2027-05-22T12:00"></label>
+            <label class="field">초대 문구<input id="preview-greeting" value="${esc(theme.cover?.venue ?? theme.opening?.message ?? "")}"></label>
           </div>
           <div class="preview-address-field" hidden>
             <label class="field">주소<input id="preview-address" maxlength="180" value="서울 종로구 종로1길 50"></label>
@@ -562,7 +615,7 @@ function preview(id) {
           </div>
         </div>
         <div class="preview-actions">
-          <button class="primary wide" type="button" id="preview-checkout">이 테마로 만들기 · ${money(theme.price)}</button>
+          <button class="primary cta wide" type="button" id="preview-checkout"><span>이 테마로 만들기 · ${themePrice(theme)}</span></button>
         </div>
       </div>
     </div>`;
@@ -570,12 +623,34 @@ function preview(id) {
     button.onclick = () => changePreviewPage(Number(button.dataset.previewPage));
   });
   document.getElementById("preview-checkout").onclick = checkout;
-  defaultPreviewNames.forEach((_, index) => {
-    document.getElementById("preview-name-" + index).oninput = (event) => {
-      invitationPreview.values[index] = event.target.value;
-      if ([0, 2, 4].includes(invitationPreview.page)) renderPreviewContent();
-    };
-  });
+  document.getElementById("preview-opening-fields").oninput = (event) => {
+    if (event.target.id === "preview-datetime") {
+      const value = event.target.value;
+      const weekday = value && new Date(value).toLocaleDateString("en-US", { weekday: "short" }).toUpperCase();
+      invitationPreview.date = value && value.slice(0, 10).replaceAll("-", ". ") + ". " + weekday + " " + value.slice(11);
+    } else {
+      invitationPreview.greeting = event.target.value;
+    }
+    renderPreviewContent();
+  };
+  const contactFields = document.getElementById("preview-name-fields");
+  contactFields.oninput = ({ target }) => {
+    const index = Number(target.dataset.contactName ?? target.dataset.contactPhone);
+    const contact = invitationPreview.contacts[index];
+    if (target.hasAttribute("data-contact-name")) {
+      contact.name = target.value;
+      if (index < defaultPreviewNames.length) invitationPreview.values[index] = target.value;
+    } else {
+      contact.phone = target.value;
+    }
+    renderPreviewContent();
+  };
+  document.getElementById("preview-add-contact").onclick = () => {
+    const index = invitationPreview.contacts.length;
+    invitationPreview.contacts.push({ name: "", phone: "" });
+    contactFields.insertAdjacentHTML("beforeend", contactInputs(index));
+    contactFields.querySelector(`[data-contact-name="${index}"]`).focus();
+  };
   document.getElementById("preview-address").oninput = (event) => {
     invitationPreview.location.address = event.target.value;
     invitationPreview.location.lat = null;
@@ -605,6 +680,11 @@ function changePreviewPage(index) {
   previous.disabled = index === 0;
   next.disabled = index === previewSections.length - 1;
   if (addressField) addressField.hidden = index !== 3;
+  const showNames = [0, 2, 4].includes(index);
+  document.getElementById("preview-name-help").hidden = !showNames;
+  document.getElementById("preview-name-fields").hidden = !showNames;
+  document.getElementById("preview-add-contact").hidden = !showNames;
+  document.getElementById("preview-opening-fields").hidden = index !== 0;
   document.getElementById("preview-count").textContent =
     `${index + 1} / ${previewSections.length} · ${previewSections[index]}`;
   document.querySelectorAll("[data-preview-page]").forEach((button) => {
@@ -621,25 +701,29 @@ function changePreviewPage(index) {
   if (next === document.activeElement && next.disabled) previous.focus();
 }
 
-function renderPreviewContent() {
-  const page = document.getElementById("preview-page");
+function renderPreviewContent(page = document.getElementById("preview-page"), section = invitationPreview.page, readOnly = false) {
   const rawNames = invitationPreviewNames();
   const names = rawNames.map(esc);
   const theme = themes.get(current);
   const module = themeModules[theme.templateId];
-  const title = previewSections[invitationPreview.page];
+  const title = previewSections[section];
+  if (!readOnly) document.getElementById("preview-gallery-field").hidden = section !== 1;
   const subtitle = (eyebrow, label) => `<div class="preview-subtitle"><div class="eyebrow">${eyebrow}</div><h3>${label}</h3></div>`;
   page.classList.toggle(
     "preview-page--photo-cover",
-    invitationPreview.page === 0 && Boolean(module && module.photoCover),
+    section === 0 && Boolean(module && module.photoCover),
   );
-  page.classList.toggle("preview-page--location", invitationPreview.page === 3);
-  page.classList.toggle("preview-page--opening", invitationPreview.page === 0);
-  switch (invitationPreview.page) {
+  page.classList.toggle("preview-page--location", section === 3);
+  page.classList.toggle("preview-page--opening", section === 0);
+  for (const [property, color] of [["--card-bg",theme.background],["--card-ink",theme.ink]]) {
+    if (section === 0 && color) page.style.setProperty(property,color);
+    else page.style.removeProperty(property);
+  }
+  switch (section) {
     case 0:
       page.innerHTML = module.renderOpening({
-        theme,
-        data: theme,
+        theme: module.photoCover ? { ...theme, cover: { ...theme.cover, date: invitationPreview.date ?? theme.cover.date, venue: invitationPreview.greeting ?? theme.cover.venue } } : theme,
+        data: { ...theme, opening: { ...theme.opening, date: invitationPreview.date ?? theme.opening?.date, message: invitationPreview.greeting ?? theme.opening?.message } },
         heading: title,
         names: rawNames,
         art,
@@ -664,14 +748,23 @@ function renderPreviewContent() {
           )
           .join(
             "",
-          )}${invitationPreview.photos.length < maxPreviewPhotos ? `<button class="preview-gallery-add" data-preview-upload type="button" aria-label="사진 추가"><span aria-hidden="true"></span></button>` : ""}</div><input class="preview-gallery-input" type="file" accept=".jpg,.jpeg,.png,image/jpeg,image/png" multiple aria-label="추가할 사진 선택">`;
-      configurePreviewGallery(page);
+          )}</div><input class="preview-gallery-input" type="file" accept=".jpg,.jpeg,.png,image/jpeg,image/png" multiple aria-label="추가할 사진 선택">`;
+      configurePreviewLightbox(page);
+      if (!readOnly) configurePreviewGallery(page);
       break;
     case 2:
       page.innerHTML =
         `${subtitle("CONTACT", "연락처")}
         <p class="preview-section-lead">궁금한 점은 언제든 편하게 연락 주세요.</p>
-        <ul class="preview-rows preview-contact-list">${names.map((name, index) => `<li><div><strong>${name}</strong><span>010-••••-000${index + 1}</span></div><a class="preview-inline-action" href="tel:0100000000${index + 1}">전화하기</a></li>`).join("")}</ul>`;
+        <ul class="preview-rows preview-contact-list">${invitationPreview.contacts.map(({ name, phone }, index) => {
+          const number = phone.trim();
+          const dial = number.replace(/[\s()-]/g, "");
+          if (!name.trim() && !number && index >= defaultPreviewNames.length) return "";
+          const call = /^\+?\d{7,15}$/.test(dial)
+            ? `<a class="preview-inline-action" href="tel:${dial}">전화하기</a>`
+            : '<button class="preview-inline-action" type="button" disabled>전화하기</button>';
+          return `<li><div><strong>${esc(name.trim() || defaultPreviewNames[index] || "연락처")}</strong><span>${esc(number || "010-1234-5678")}</span></div>${call}</li>`;
+        }).join("")}</ul>`;
       break;
     case 3:
       page.innerHTML =
@@ -692,7 +785,7 @@ function renderPreviewContent() {
         `${subtitle("ACCOUNT", "마음 전하실 곳")}
         <p class="preview-section-lead">참석이 어려운 분들을 위해 계좌번호를 안내드립니다.</p>
         <ul class="preview-rows preview-account-list">${names.map((name, index) => `<li><strong>${name} · 예금주</strong><span>예시은행 000-••••-000${index + 1}</span><button class="preview-inline-action" data-copy-account="예시은행 000-••••-000${index + 1}" type="button">계좌번호 복사</button></li>`).join("")}</ul>
-        <p class="preview-section-note">계좌번호는 미리보기용 예시입니다.</p>`;
+        `;
       configurePreviewAccounts(page);
       break;
     case 5:
@@ -703,12 +796,12 @@ function renderPreviewContent() {
         <label>작성자<input name="author" maxlength="30" placeholder="이름을 입력해 주세요" required></label>
         <label>축하 메시지<textarea name="message" rows="3" maxlength="200" placeholder="축하 메시지를 남겨주세요" required></textarea></label>
         <button type="submit">축하 메시지 남기기</button>
-      </form><p role="status" id="preview-guestbook-status">소중한 마음을 남겨주세요.</p>
-      <ul class="preview-guestbook-entries" id="preview-guestbook-entries"></ul>`;
+      </form><p role="status" class="preview-guestbook-status">소중한 마음을 남겨주세요.</p>
+      <ul class="preview-guestbook-entries"></ul>`;
       configurePreviewGuestbook(page);
       break;
   }
-  if (invitationPreview.page === 3) initializePreviewMap(page);
+  if (section === 3) initializePreviewMap(page);
 }
 
 function loadNaverMaps(clientId, callback, required = "Service") {
@@ -974,7 +1067,7 @@ function configurePreviewAccounts(page) {
   });
 }
 
-function configurePreviewGallery(page) {
+function configurePreviewLightbox(page) {
   const lightbox = document.getElementById("preview-lightbox");
   const photo = lightbox.querySelector(".preview-lightbox-image");
   const count = lightbox.querySelector(".preview-lightbox-count");
@@ -991,12 +1084,44 @@ function configurePreviewGallery(page) {
   page.querySelectorAll("[data-preview-photo]").forEach((button) => {
     button.onclick = () => {
       showPhoto(Number(button.dataset.previewPhoto));
-      lightbox.showModal();
+      const frame = page.closest(".checkout-frame");
+      const host = frame || page.parentElement;
+      const surface = frame ? frame.querySelector(".checkout-phone") : page;
+      host.append(lightbox);
+      surface.inert = true;
+      const checkoutDialog = frame?.closest("dialog");
+      const closeViewer = () => lightbox.close();
+      checkoutDialog?.addEventListener("close", closeViewer);
+      lightbox.onclose = () => {
+        checkoutDialog?.removeEventListener("close", closeViewer);
+        surface.inert = false;
+        document.body.append(lightbox);
+        if (button.isConnected) button.focus({ preventScroll: true });
+      };
+      lightbox.show();
     };
   });
   lightbox.querySelector("[data-photo-previous]").onclick = () => showPhoto(invitationPreview.photo - 1);
   lightbox.querySelector("[data-photo-next]").onclick = () => showPhoto(invitationPreview.photo + 1);
   lightbox.querySelector("[data-photo-close]").onclick = () => lightbox.close();
+  lightbox.onclick = (event) => {
+    if (event.target === lightbox) lightbox.close();
+  };
+  lightbox.onkeydown = (event) => {
+    if (event.key === "Escape") {
+      event.preventDefault();
+      lightbox.close();
+      return;
+    }
+    if (event.key === "ArrowLeft" || event.key === "ArrowRight") {
+      event.preventDefault();
+      showPhoto(invitationPreview.photo + (event.key === "ArrowLeft" ? -1 : 1));
+    }
+  };
+  showPhoto(invitationPreview.photo);
+}
+
+function configurePreviewGallery(page) {
   page.querySelectorAll("[data-remove-photo]").forEach((button) => {
     button.onclick = () => {
       invitationPreview.photos.splice(Number(button.dataset.removePhoto), 1);
@@ -1016,11 +1141,7 @@ function configurePreviewGallery(page) {
     previewGalleryResizeObserver = new ResizeObserver(syncGalleryRowHeight);
     previewGalleryResizeObserver.observe(galleryGrid);
   }
-  const autoLoadTarget = page.querySelector(".preview-gallery-add");
-  const checkoutButton = document.getElementById("preview-checkout");
-  if (autoLoadTarget && checkoutButton) {
-    autoLoadTarget.style.height = `${checkoutButton.getBoundingClientRect().height}px`;
-  }
+  const autoLoadTarget = galleryGrid.lastElementChild;
   let autoLoadObserver;
   const loadMorePreviewPhotos = () => {
     if (invitationPreview.photoCursor >= previewPhotos.length || invitationPreview.photos.length >= maxPreviewPhotos) return;
@@ -1044,8 +1165,9 @@ function configurePreviewGallery(page) {
     autoLoadObserver.observe(autoLoadTarget);
   }
   const uploadInput = page.querySelector(".preview-gallery-input");
-  const uploadButton = page.querySelector("[data-preview-upload]");
-  if (uploadButton) uploadButton.onclick = () => uploadInput.click();
+  const uploadButton = document.querySelector("#preview-gallery-field [data-preview-upload]");
+  uploadButton.disabled = invitationPreview.photos.length >= maxPreviewPhotos;
+  uploadButton.onclick = () => uploadInput.click();
   uploadInput.onchange = async () => {
     const files = Array.from(uploadInput.files);
     if (!files.length) return;
@@ -1078,21 +1200,7 @@ function configurePreviewGallery(page) {
     uploadInput.value = "";
     if (uploadedCount) renderPreviewContent();
   };
-  lightbox.onclick = (event) => {
-    if (event.target === lightbox) lightbox.close();
-  };
-  lightbox.onkeydown = (event) => {
-    if (event.key === "Escape") {
-      event.preventDefault();
-      lightbox.close();
-      return;
-    }
-    if (event.key === "ArrowLeft" || event.key === "ArrowRight") {
-      event.preventDefault();
-      showPhoto(invitationPreview.photo + (event.key === "ArrowLeft" ? -1 : 1));
-    }
-  };
-  showPhoto(invitationPreview.photo);
+
 }
 
 async function optimizeUploadedPhoto(file) {
@@ -1126,7 +1234,7 @@ async function optimizeUploadedPhoto(file) {
 }
 
 function configurePreviewGuestbook(page) {
-  const entries = page.querySelector("#preview-guestbook-entries");
+  const entries = page.querySelector(".preview-guestbook-entries");
   function renderEntries() {
     entries.innerHTML = invitationPreview.guestbook
       .map(
@@ -1140,14 +1248,14 @@ function configurePreviewGuestbook(page) {
     if (!button) return;
     invitationPreview.guestbook.splice(Number(button.dataset.guestbookIndex), 1);
     renderEntries();
-    page.querySelector("#preview-guestbook-status").textContent = "방명록이 삭제됐습니다.";
+    page.querySelector(".preview-guestbook-status").textContent = "방명록이 삭제됐습니다.";
   });
   page.querySelector("form").onsubmit = (event) => {
     event.preventDefault();
     const form = event.currentTarget;
     const author = form.elements.author.value.trim();
     const message = form.elements.message.value.trim();
-    const status = page.querySelector("#preview-guestbook-status");
+    const status = page.querySelector(".preview-guestbook-status");
     if (!author || !message) {
       status.textContent = "작성자와 축하 메시지를 입력해 주세요.";
       return;
@@ -1241,16 +1349,18 @@ async function initializeThemes() {
   const cards = document.getElementById("cards");
   const previewMount = document.getElementById("theme-preview");
   try {
-    const response = await fetch(url);
+    const [response, catalogRows] = await Promise.all([
+      fetch(url),
+      import("./catalog.js").then(({ loadCatalog }) => loadCatalog()),
+    ]);
     if (!response.ok) throw new Error(`Theme request failed: ${response.status}`);
     const templates = await response.json();
-    const api = /^(localhost|127\.0\.0\.1)$/.test(location.hostname) ? "http://127.0.0.1:8787" : document.querySelector('meta[name="payment-api-url"]').content;
-    const catalogResponse = await fetch(api + "/api/catalog");
-    if (!catalogResponse.ok) throw new Error("테마 목록 조회 실패");
-    const data = (await catalogResponse.json()).filter(row => row.kind === "invitation").map(row => {
+    const requestedTheme = new URLSearchParams(location.search).get("theme");
+    const data = catalogRows.filter(row => row.kind === "invitation" &&
+      (!previewMount || (/^\d+$/.test(requestedTheme) && Number(row.id) === Number(requestedTheme)))).map(row => {
       const id = Number(row.id);
       const template = templates.find(t => t.id === id) || templates.find(t => t.cat === row.category);
-      return { ...template, templateId:template.id, id, name:row.name, cat:row.category, price:row.price, active:row.active, tag:id === template.id ? template.tag : "", en:id === template.id ? template.en : "" };
+      return { ...template, templateId:template.id, id, name:row.name, cat:row.category, price:row.price, sale_price:row.sale_price, background:row.background, ink:row.ink, active:row.active, tag:id === template.id ? template.tag : "", en:id === template.id ? template.en : "" };
     });
     const loadedThemes = await Promise.all(
       data.map(async (theme) => {
@@ -1296,7 +1406,47 @@ async function initializeThemes() {
   const loginButton = document.createElement("a");
   loginButton.className = "outline account-login";
   loginButton.href = "./account/";
-  loginButton.textContent = sessionStorage.getItem("onletter-user") ? "계정" : "로그인";
+  let signedIn = Boolean(sessionStorage.getItem("onletter-user") || sessionStorage.getItem("onletter-admin"));
+  let signingOut = false;
+  let revision = 0;
+  const authBase = /^(localhost|127\.0\.0\.1)$/.test(location.hostname)
+    ? "http://127.0.0.1:8787"
+    : document.querySelector('meta[name="payment-api-url"]').content;
+  const updateLoginLabel = () => { loginButton.textContent = signedIn ? "로그아웃" : "로그인"; };
+  const clearAccount = () => {
+    sessionStorage.removeItem("onletter-user");
+    sessionStorage.removeItem("onletter-admin");
+    signedIn = false;
+    updateLoginLabel();
+  };
+  async function refreshLoginState() {
+    const check = ++revision;
+    try {
+      const response = await fetch(authBase + "/api/auth/me", { credentials: "include", cache: "no-store" });
+      if (check !== revision || signingOut) return;
+      if (response.ok) { signedIn = true; updateLoginLabel(); }
+      else if (response.status === 401) clearAccount();
+    } catch { /* 연결이 끊기면 마지막 로그인 표시를 유지한다. */ }
+  }
+  updateLoginLabel();
+  refreshLoginState();
+  window.addEventListener("pageshow", event => { if (event.persisted) refreshLoginState(); });
+  loginButton.addEventListener("click", async event => {
+    if (!signedIn) return;
+    event.preventDefault();
+    event.stopPropagation();
+    if (signingOut) return;
+    signingOut = true;
+    revision++;
+    try {
+      const response = await fetch(authBase + "/api/auth/logout", { method: "POST", credentials: "include" });
+      if (!response.ok && response.status !== 401) throw new Error();
+      clearAccount();
+      location.reload();
+    } catch {
+      alert("로그아웃하지 못했습니다. 다시 시도해 주세요.");
+    } finally { signingOut = false; }
+  });
   headerActions.prepend(loginButton);
   myInvitesButton.onclick = myInvites;
   const menuToggle = header.querySelector(".menu-toggle");

@@ -1,6 +1,12 @@
 <!doctype html>
 <html lang="ko">
   <head>
+    <script>
+      if (["onletter.store", "www.onletter.store"].includes(location.hostname) && location.pathname.endsWith(".html")) {
+        const path = location.pathname.replace(/\/index\.html$/, "/").replace(/\.html$/, "");
+        history.replaceState(history.state, "", path + location.search + location.hash);
+      }
+    </script>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="payment-api-url" content="https://onletter-geocode.onletter.workers.dev" />
@@ -8,9 +14,11 @@
     <title>온레터 마이페이지</title>
     <meta name="description" content="온레터에서 만든 모바일 초대장과 주문·배송 현황을 확인하는 마이페이지입니다." />
     <meta name="robots" content="noindex,nofollow,noarchive" />
+    <link rel="stylesheet" href="../assets/css/common/common.css" />
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;600;700&family=Noto+Serif+KR:wght@400;500;600&display=swap" />
     <link rel="stylesheet" href="./account.css" />
     <script defer src="../assets/js/login-id.js"></script>
+
   </head>
   <body>
     <main class="account-shell">
@@ -24,19 +32,21 @@
     </main>
     <div class="footer-copyright">Copyright © 2026 소중한네시간. All rights reserved.</div>
     <footer class="site-footer">
-      <div class="footer-logo">
-        <img src="../assets/img/logo.svg" alt="소중한네시간" height="22" />
-        <p>온레터 | 마음을 담아, 오래 기억될 초대.</p>
-        <nav class="footer-legal" aria-label="정책 및 약관">
-          <a href="../privacy.html">개인정보취급방침</a>
-          <a href="../terms.html">이용약관</a>
-        </nav>
+      <div class="site-footer-inner">
+        <div class="footer-logo">
+          <img src="../assets/img/logo.svg" alt="소중한네시간" height="22" />
+          <p>온레터 | 마음을 담아, 오래 기억될 초대.</p>
+          <nav class="footer-legal" aria-label="정책 및 약관">
+            <a href="../privacy.html">개인정보취급방침</a>
+            <a href="../terms.html">이용약관</a>
+          </nav>
+        </div>
+        <ul class="footer-business">
+          <li>소중한네시간 | 사업자번호 632-53-00856</li>
+          <li>대표 정인영 | 문의 geulrara@kakao.com</li>
+          <li>통신판매신고 : 제 2024-부천원미-1874 호</li>
+        </ul>
       </div>
-      <ul class="footer-business">
-        <li>소중한네시간 | 사업자번호 632-53-00856</li>
-        <li>대표 정인영 | 문의 geulrara@kakao.com</li>
-        <li>통신판매신고 : 제 2024-부천원미-1874 호</li>
-      </ul>
     </footer>
     <script src="./account.js"></script>
     <script src="./signup-email.js"></script>

@@ -27,7 +27,7 @@ export async function paymentRequest(request, env, path) {
     }
     const postcard = body.product === "postcard";
     const id = postcard ? body.postcardThemeId ?? 4 : body.themeId;
-    const theme = await env.DB.prepare("SELECT id,name,price FROM themes WHERE id=? AND kind=? AND active=1").bind(String(id), postcard ? "postcard" : "invitation").first();
+    const theme = await env.DB.prepare("SELECT id,name,COALESCE(sale_price,price) AS price FROM themes LEFT JOIN theme_discounts ON theme_id=id WHERE id=? AND kind=? AND active=1").bind(String(id), postcard ? "postcard" : "invitation").first();
     const product = theme && { ...(postcard ? { product: "postcard" } : { themeId: Number(theme.id) }), amount: theme.price, orderName: theme.name };
     if (!product) return Response.json({ error: "상품을 찾을 수 없습니다." }, { status: 400 });
     const orderId = crypto.randomUUID();

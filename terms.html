@@ -1,14 +1,21 @@
 <!doctype html>
 <html lang="ko">
   <head>
+    <script>
+      if (["onletter.store", "www.onletter.store"].includes(location.hostname) && location.pathname.endsWith(".html")) {
+        const path = location.pathname.replace(/\/index\.html$/, "/").replace(/\.html$/, "");
+        history.replaceState(history.state, "", path + location.search + location.hash);
+      }
+    </script>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <link rel="icon" type="image/png" href="./assets/img/logo_symbol.png" />
     <title>소중한네시간 이용약관</title>
     <meta name="description" content="온레터 모바일 초대장 및 사진 엽서 제작 서비스의 이용 범위, 주문·결제, 환불과 이용자 의무를 안내합니다." />
     <meta name="robots" content="index,follow" />
-    <link rel="canonical" href="https://geulrara.github.io/onletter/terms.html" />
-    <link rel="stylesheet" href="./assets/css/policies.css" />
+    <link rel="canonical" href="https://onletter.store/terms" />
+    <link rel="stylesheet" href="./assets/css/common/common.css" />
+    <link rel="stylesheet" href="./assets/css/pages/policies.css" />
   </head>
   <body>
     <main>

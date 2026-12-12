@@ -5,7 +5,7 @@
     linear-gradient(0deg, #0009, transparent 55%),
     var(
         --theme-cover-image,
-        url("https://images.unsplash.com/photo-1520854221256-17451cc331bf?auto=format&fit=crop&w=600&q=80")
+        url("../../img/jeremy-wong-weddings.jpg")
       )
       center/cover;
 }

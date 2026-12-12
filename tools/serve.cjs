@@ -23,12 +23,14 @@ http
       return;
     }
     if (pathname === "/") pathname = "/index.html";
-    const filePath = path.resolve(root, "." + pathname.replace(/\\/g, "/"));
+    let filePath = path.resolve(root, "." + pathname.replace(/\\/g, "/"));
     const relativePath = path.relative(root, filePath).split(path.sep);
     if (relativePath.some((part) => part.startsWith(".")) || relativePath[0].toLowerCase() === "worker") {
       response.writeHead(404).end("Not found");
       return;
     }
+    if (pathname.endsWith("/")) filePath = path.join(filePath, "index.html");
+    else if (!path.extname(filePath) && fs.existsSync(filePath + ".html")) filePath += ".html";
     const contentType = mimeTypes[path.extname(filePath).toLowerCase()] || "application/octet-stream";
     fs.createReadStream(filePath)
       .on("open", () => response.writeHead(200, { "Content-Type": contentType }))

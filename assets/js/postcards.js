@@ -1,10 +1,13 @@
+import { loadSdk } from "./payment-sdk.js";
+import { loadCatalog } from "./catalog.js";
 import { calligraphyThemes, designs, makeLineArt, renderBack, renderCalligraphy, renderFront, renderGallery } from "./postcard-art.js?v=calligraphy-inputs-names-font";
 
 const form = document.getElementById("postcard-form");
 const shippingFields = document.createElement("div");
 shippingFields.className = "postcard-shipping-fields";
 shippingFields.innerHTML = `<h3>배송 정보</h3><button type="button" class="outline" data-load-member-address>등록 배송지 불러오기</button><label class="field">받는 분 이름<input name="shippingName" required maxlength="30" /></label><label class="field">연락처<input name="shippingPhone" required inputmode="tel" maxlength="20" /></label><label class="field">배송지<input name="shippingAddress" required maxlength="180" placeholder="도로명 주소와 상세 주소를 입력해 주세요" /></label><p class="notice" data-shipping-address-status>회원 배송지가 없으면 아래에 새 배송지를 입력해 주세요.</p>`;
-form.querySelector("#postcard-order").before(shippingFields);
+const orderPrice = document.getElementById("postcard-order-price");
+orderPrice.before(shippingFields);
 const gallery = document.getElementById("postcard-gallery");
 const front = document.getElementById("postcard-front");
 const back = document.getElementById("postcard-back");
@@ -37,9 +40,15 @@ const orientations = { 0: "landscape", 2: "landscape", 3: "landscape" };
 let galleryPhotos = [null, null, null];
 let photo;
 let lineArt;
+let illustrationUrl;
+const svgDownload = document.createElement("a");
+svgDownload.download = "onletter-illustration.svg";
+svgDownload.textContent = "일러스트 SVG 다운로드";
+svgDownload.hidden = true;
+photoHelp.after(svgDownload);
 const exampleArt = new Image();
 let uploadVersion = 0;
-let sdkRequest;
+
 let session;
 
 const dialog = document.createElement("dialog");
@@ -94,7 +103,8 @@ shippingFields.querySelector("[data-load-member-address]").onclick = loadMemberA
 loadMemberAddress();
 
 function selectedStyle() {
-  return { ...designs[legacyDesign ?? design], paper: "#ffffff" };
+  const style = designs[legacyDesign ?? design];
+  return { ...style, paper: selectedPostcard?.background || "#ffffff", ink: selectedPostcard?.ink || style.ink };
 }
 
 function render() {
@@ -108,7 +118,7 @@ function render() {
   const frontArt = lineArt || (design === 0 && legacyDesign === null && exampleArt.naturalWidth ? exampleArt : null);
   if (design === 2) renderCalligraphy(front, calligraphyTheme, names, frontGreeting);
   else if (design === 3) renderGallery(front, galleryPhotos, frameCount, style);
-  else renderFront(front, style, frontArt, names);
+  else renderFront(front, style, frontArt, names, { containArt: Boolean(illustrationUrl) });
   renderBack(back, style, {
     names,
     date: date ? new Intl.DateTimeFormat("ko-KR", { dateStyle: "long", timeStyle: "short" }).format(date) : "2027년 5월 22일 토요일 낮 12:00",
@@ -120,7 +130,31 @@ function render() {
   });
 }
 
+function renderOrderLabel() {
+  const label = document.createElement("span");
+  label.textContent = "이 엽서로 주문하기";
+  if (selectedPostcard) {
+    const amount = document.createElement("strong");
+    amount.textContent = won.format(selectedPostcard.sale_price ?? selectedPostcard.price);
+    label.append(" · ", amount);
+  }
+  pay.replaceChildren(label);
+}
+
 function chooseDesign(index) {
+  if (!session) renderOrderLabel();
+  orderPrice.replaceChildren();
+  if (selectedPostcard) {
+    orderPrice.textContent = "초대장 엽서 제작 비용 · ";
+    if (selectedPostcard.sale_price != null) {
+      const regular = document.createElement("del");
+      regular.textContent = won.format(selectedPostcard.price);
+      orderPrice.append(regular, " ");
+    }
+    const amount = document.createElement("strong");
+    amount.textContent = won.format(selectedPostcard.sale_price ?? selectedPostcard.price);
+    orderPrice.append(amount, " (배송비 포함)");
+  }
   design = index;
   for (const button of gallery.children) {
     const selected = button.value === selectedPostcard?.id;
@@ -142,8 +176,9 @@ function chooseDesign(index) {
   photoField.hidden = photoHelp.hidden = index === 2;
   photoHelp.textContent = index === 3
     ? "JPG·PNG·WebP, 장당 15MB 이하. 프레임마다 사진 한 장을 넣어 주세요."
-    : "JPG·PNG·WebP, 15MB 이하. 사진은 앞면 · 아트라인으로 제작됩니다.";
-  lineArt = photo && index === 0 ? makeLineArt(photo, selectedStyle(), portrait) : null;
+    : "JPG·PNG·WebP, 15MB 이하. 로그인 후 사진을 선택하면 Google Gemini로 전송해 흑백 일러스트를 생성합니다.";
+  svgDownload.hidden = index !== 0 || !illustrationUrl;
+  lineArt = photo && index === 0 ? (illustrationUrl ? photo : makeLineArt(photo, selectedStyle(), portrait)) : null;
   if (index === 2) applyCalligraphyInputDefaults(calligraphyThemes[calligraphyIndex]);
   updateOptions();
   render();
@@ -215,12 +250,9 @@ function resetDownloads() {
 }
 
 const postcardFormats = {line:0, calligraphy:2, gallery:3};
-const catalogBase = /^(localhost|127\.0\.0\.1)$/.test(location.hostname) ? "http://127.0.0.1:8787" : document.querySelector('meta[name="payment-api-url"]').content;
 let postcardRows = [];
 try {
-  const response = await fetch(catalogBase + "/api/catalog");
-  if (!response.ok) throw new Error();
-  postcardRows = (await response.json()).filter(row => row.kind === "postcard" && row.active === 1);
+  postcardRows = (await loadCatalog()).filter(row => row.kind === "postcard" && row.active === 1);
   if (!postcardRows.length) gallery.textContent = "이용 가능한 엽서 테마가 없습니다.";
 } catch { gallery.textContent = "엽서 테마를 불러오지 못했습니다."; }
 selectedPostcard = postcardRows[0];
@@ -230,7 +262,15 @@ for (const row of postcardRows) {
   button.className = "tab";
   button.value = row.id;
   button.textContent = row.name;
-  button.title = row.name + " · " + won.format(row.price);
+  button.title = row.name + " · " + won.format(row.sale_price ?? row.price);
+  if (row.sale_price != null) {
+    const regular = document.createElement("del");
+    regular.textContent = won.format(row.price);
+    const sale = document.createElement("strong");
+    sale.className = "sale-price";
+    sale.textContent = won.format(row.sale_price);
+    button.append(" ", regular, " ", sale);
+  }
   button.onclick = () => {
     resetDownloads();
     legacyDesign = null;
@@ -340,37 +380,32 @@ form.elements.photo.addEventListener("change", async () => {
     context.drawImage(bitmap, 0, 0, uploaded.width, uploaded.height);
     bitmap.close();
     if (galleryUpload) galleryPhotos[slot] = { image: uploaded, name: file.name };
-    else photo = uploaded;
+    else {
+      const api = /^(localhost|127\.0\.0\.1)$/.test(location.hostname) ? "http://127.0.0.1:8787" : document.querySelector('meta[name="payment-api-url"]').content;
+      const response = await fetch(api + "/api/postcard/illustration", {
+        method: "POST", credentials: "include", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ photo: uploaded.toDataURL("image/jpeg", 0.85).split(",")[1], portrait: orientations[0] === "portrait" }),
+      });
+      const result = await response.json();
+      if (!response.ok) throw new Error(result.error || "일러스트 생성에 실패했습니다.");
+      const url = illustrationDataUrl(result.svg);
+      const generated = await restoreImage(url);
+      if (version !== uploadVersion) return;
+      illustrationUrl = svgDownload.href = url;
+      photo = generated;
+    }
     resetDownloads();
     chooseDesign(design);
     status.textContent = galleryUpload ? "프레임에 사진을 추가했습니다." : "선화 변환을 완료했습니다.";
-  } catch {
+  } catch (error) {
     if (version !== uploadVersion) return;
-    status.textContent = "사진을 읽을 수 없습니다. 다른 사진으로 다시 시도해 주세요.";
+    status.textContent = error.message || "사진을 처리하지 못했습니다. 다시 시도해 주세요.";
   } finally {
     if (version === uploadVersion) photoAdd.disabled = pay.disabled = false;
   }
 });
 
-function loadSdk() {
-  if (window.TossPayments) return Promise.resolve(window.TossPayments);
-  if (!sdkRequest) {
-    sdkRequest = new Promise((resolve, reject) => {
-      const script = document.createElement("script");
-      script.src = "https://js.tosspayments.com/v2/standard";
-      script.onload = () => window.TossPayments ? resolve(window.TossPayments) : reject(new Error("결제 위젯을 불러오지 못했습니다."));
-      script.onerror = () => {
-        script.remove();
-        reject(new Error("결제 위젯을 불러오지 못했습니다."));
-      };
-      document.head.append(script);
-    }).catch((error) => {
-      sdkRequest = null;
-      throw error;
-    });
-  }
-  return sdkRequest;
-}
+
 
 function saveSession() {
   sessionStorage.setItem(storageKey, JSON.stringify(session));
@@ -404,7 +439,7 @@ async function confirmOrder() {
     status.textContent = error.message;
   } finally {
     if (session && downloads.hidden) pay.textContent = "결제 상태 다시 확인";
-    if (!session) pay.textContent = "초대장 제작 결제하기";
+    if (!session) renderOrderLabel();
     pay.disabled = false;
   }
 }
@@ -461,7 +496,8 @@ async function startCheckout() {
         session = {
           orderId: order.orderId, token: order.token, product: order.product, quantity, postcardThemeId:selectedPostcard?.id, format: design, draft, calligraphyIndex, frameCount,
           galleryOrientation: orientations[3], lineArtOrientation: orientations[0], calligraphyOrientation: orientations[2],
-          photo: design === 0 && photo ? photo.toDataURL("image/jpeg", 0.80) : null,
+          illustrationUrl: design === 0 ? illustrationUrl : null,
+          photo: design === 0 && photo && !illustrationUrl ? photo.toDataURL("image/jpeg", 0.80) : null,
           galleryPhotos: design === 3 ? selectedPhotos.map(({ image, name }) => ({ src: image.toDataURL("image/jpeg", 0.80), name })) : [],
         };
         saveSession();
@@ -489,6 +525,27 @@ form.addEventListener("submit", (event) => {
   startCheckout();
 });
 
+// Keep only standalone vector geometry in the downloadable model output.
+function illustrationDataUrl(base64) {
+  const xml = new TextDecoder().decode(Uint8Array.from(atob(base64), char => char.charCodeAt(0)));
+  const root = new DOMParser().parseFromString(xml, "image/svg+xml").documentElement;
+  const namespace = "http://www.w3.org/2000/svg";
+  if (root.localName !== "svg" || root.namespaceURI !== namespace) throw new Error("SVG 형식이 올바르지 않습니다.");
+  const elements = new Set("svg g defs clipPath path rect ellipse circle polygon polyline line title desc".split(" "));
+  const attributes = new Set("xmlns id viewBox width height transform d points x y x1 y1 x2 y2 cx cy rx ry r fill stroke stroke-width stroke-linecap stroke-linejoin stroke-miterlimit opacity fill-opacity stroke-opacity fill-rule clip-rule clip-path preserveAspectRatio".split(" "));
+  for (const element of [root, ...root.querySelectorAll("*")]) {
+    if (!elements.has(element.localName) || element.namespaceURI !== namespace) {
+      element.remove();
+      continue;
+    }
+    for (const attr of [...element.attributes]) {
+      if (!attributes.has(attr.name) || (/url/i.test(attr.value) && !/^url\(#[\w.-]+\)$/.test(attr.value))) element.removeAttribute(attr.name);
+    }
+  }
+  if (!root.querySelector("path,polygon,polyline,ellipse,circle,line,rect")) throw new Error("편집 가능한 벡터가 없습니다.");
+  return "data:image/svg+xml;charset=utf-8," + encodeURIComponent(new XMLSerializer().serializeToString(root));
+}
+
 async function restoreImage(src) {
   const image = new Image();
   image.src = src;
@@ -515,7 +572,9 @@ async function restoreDraft() {
   orientations[3] = session.galleryOrientation ?? "landscape";
   orientations[0] = wasPortraitTab ? "portrait" : session.lineArtOrientation ?? "landscape";
   orientations[2] = session.calligraphyOrientation ?? "landscape";
-  photo = session.photo ? await restoreImage(session.photo) : null;
+  illustrationUrl = session.illustrationUrl;
+  if (illustrationUrl) svgDownload.href = illustrationUrl;
+  photo = illustrationUrl || session.photo ? await restoreImage(illustrationUrl || session.photo) : null;
   galleryPhotos = [null, null, null];
   for (const [index, item] of (session.galleryPhotos ?? []).entries()) {
     galleryPhotos[index] = { image: await restoreImage(item.src), name: item.name };

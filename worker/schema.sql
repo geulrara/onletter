@@ -92,3 +92,11 @@ CREATE TABLE IF NOT EXISTS signup_codes (
 CREATE TABLE IF NOT EXISTS member_emails (
   user_id TEXT PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE, email TEXT NOT NULL
 );
+
+CREATE TABLE IF NOT EXISTS theme_designs (
+  theme_id TEXT PRIMARY KEY REFERENCES themes(id),
+  background TEXT NOT NULL DEFAULT '',
+  ink TEXT NOT NULL DEFAULT ''
+);
+
+CREATE TABLE IF NOT EXISTS theme_discounts (theme_id TEXT PRIMARY KEY REFERENCES themes(id), sale_price INTEGER NOT NULL CHECK (sale_price >= 0));
