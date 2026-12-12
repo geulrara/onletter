@@ -26,6 +26,11 @@ const formats = new Map([
   [2, { label: "캘리그라피", title: "캘리그라피 엽서 제작", caption: "앞면 · 캘리그라피" }],
   [3, { label: "갤러리", title: "갤러리 엽서 제작", caption: "앞면 · 사진 갤러리" }],
 ]);
+const printPrices = new Map([
+  [0, new Map([[100, 49000], [200, 59000], [300, 69000], [400, 79000], [500, 89000]])],
+  [2, new Map([[100, 39000], [200, 49000], [300, 59000], [400, 69000], [500, 79000]])],
+  [3, new Map([[100, 29000], [200, 39000], [300, 49000], [400, 59000], [500, 69000]])],
+]);
 const storageKey = "onletter-postcard-order";
 const requiredFields = ["groom", "bride", "date", "venue", "frontGreeting", "backGreeting", "shippingName", "shippingPhone", "shippingAddress"];
 const fields = [...requiredFields, "address"];
@@ -135,27 +140,30 @@ function renderOrderLabel() {
   label.textContent = "이 엽서로 주문하기";
   if (selectedPostcard) {
     const amount = document.createElement("strong");
-    amount.textContent = won.format(selectedPostcard.sale_price ?? selectedPostcard.price);
+    amount.textContent = won.format(printPrices.get(design).get(Number(form.elements.quantity.value)));
     label.append(" · ", amount);
   }
   pay.replaceChildren(label);
 }
 
-function chooseDesign(index) {
-  if (!session) renderOrderLabel();
+function updateOrderPrice() {
+  const quantity = Number(form.elements.quantity.value);
+  const amount = printPrices.get(design).get(quantity);
   orderPrice.replaceChildren();
-  if (selectedPostcard) {
-    orderPrice.textContent = "초대장 엽서 제작 비용 · ";
-    if (selectedPostcard.sale_price != null) {
-      const regular = document.createElement("del");
-      regular.textContent = won.format(selectedPostcard.price);
-      orderPrice.append(regular, " ");
-    }
-    const amount = document.createElement("strong");
-    amount.textContent = won.format(selectedPostcard.sale_price ?? selectedPostcard.price);
-    orderPrice.append(amount, " (배송비 포함)");
+  const price = document.createElement("strong");
+  price.textContent = won.format(amount);
+  orderPrice.append(`${formats.get(design).label} 엽서 ${quantity}장 · `, price, " (배송비 포함)");
+  for (const button of gallery.children) {
+    const row = postcardRows.find((item) => item.id === button.value);
+    const format = postcardFormats[row.category];
+    button.title = `${row.name} · ${quantity}장 ${won.format(printPrices.get(format).get(quantity))}`;
   }
+}
+
+function chooseDesign(index) {
   design = index;
+  updateOrderPrice();
+  if (!session) renderOrderLabel();
   for (const button of gallery.children) {
     const selected = button.value === selectedPostcard?.id;
     button.setAttribute("aria-pressed", String(selected));
@@ -262,15 +270,7 @@ for (const row of postcardRows) {
   button.className = "tab";
   button.value = row.id;
   button.textContent = row.name;
-  button.title = row.name + " · " + won.format(row.sale_price ?? row.price);
-  if (row.sale_price != null) {
-    const regular = document.createElement("del");
-    regular.textContent = won.format(row.price);
-    const sale = document.createElement("strong");
-    sale.className = "sale-price";
-    sale.textContent = won.format(row.sale_price);
-    button.append(" ", regular, " ", sale);
-  }
+  button.textContent = row.name;
   button.onclick = () => {
     resetDownloads();
     legacyDesign = null;
@@ -341,6 +341,12 @@ document.getElementById("postcard-address-search").onclick = () => {
     document.getElementById("modal").close();
   });
 };
+
+form.elements.quantity.addEventListener("change", () => {
+  resetDownloads();
+  updateOrderPrice();
+  if (!session) renderOrderLabel();
+});
 
 form.addEventListener("input", (event) => {
   if (!fields.includes(event.target.name)) return;
@@ -466,7 +472,7 @@ async function startCheckout() {
   checkoutStatus.textContent = "결제 위젯을 불러오는 중입니다.";
   dialog.showModal();
   try {
-    const order = await callPaymentApi("orders", { product: "postcard-print", quantity, postcardThemeId: selectedPostcard?.id, customerName: draft.shippingName, customerPhone: draft.shippingPhone, shippingAddress: draft.shippingAddress });
+    const order = await callPaymentApi("orders", { product: "postcard-print", quantity, format: design, postcardThemeId: selectedPostcard?.id, customerName: draft.shippingName, customerPhone: draft.shippingPhone, shippingAddress: draft.shippingAddress });
     if (!dialog.open) return;
     if (order.product !== "postcard-print" || order.quantity !== quantity) {
       throw new Error("제작 주문의 상품 또는 수량이 일치하지 않습니다.");
