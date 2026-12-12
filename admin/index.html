@@ -2,7 +2,7 @@
 <html lang="ko">
   <head>
     <script>
-      if (["onletter.store", "www.onletter.store"].includes(location.hostname) && location.pathname.endsWith(".html")) {
+      if (location.protocol !== "file:" && location.pathname.endsWith(".html")) {
         const path = location.pathname.replace(/\/index\.html$/, "/").replace(/\.html$/, "");
         history.replaceState(history.state, "", path + location.search + location.hash);
       }
@@ -21,7 +21,7 @@
   <body>
     <div class="admin-shell">
       <aside class="sidebar">
-        <a class="brand" href="../index.html">온레터</a>
+        <a class="brand" href="../">온레터</a>
         <p class="eyebrow">ADMIN CONSOLE</p>
         <nav id="admin-nav" aria-label="관리자 메뉴">
           <button class="nav-item active" data-view="overview">대시보드</button>
@@ -33,7 +33,7 @@
       </aside>
       <div class="admin-column">
       <main class="content">
-        <header class="topbar"><div><p class="eyebrow">ONLETTER MANAGEMENT</p><h1 id="page-title">대시보드</h1></div><div class="mode-badges"><a class="back-link admin-badge" href="../index.html">사용자 모드</a><span class="admin-badge">관리자 모드</span></div></header>
+        <header class="topbar"><div><p class="eyebrow">ONLETTER MANAGEMENT</p><h1 id="page-title">대시보드</h1></div><div class="mode-badges"><a class="back-link admin-badge" href="../">사용자 모드</a><span class="admin-badge">관리자 모드</span></div></header>
         <section id="view-overview" class="view active-view"><div class="stats" id="stats"></div><div class="panel-grid"><article class="panel"><div class="panel-title"><h2>최근 초대장</h2><button class="text-button" data-go="invitations">전체 보기</button></div><div id="recent-invitations" class="list"></div></article><article class="panel"><div class="panel-title"><h2>배송 현황</h2><button class="text-button" data-go="payments">관리하기</button></div><div id="shipping-summary" class="list"></div></article></div></section>
         <section id="view-invitations" class="view"><div class="section-heading"><div><p class="eyebrow">INVITATION THEMES</p><h2>초대장 테마 관리</h2></div><button class="primary" data-add="invitation">기본 테마 추가</button></div><div class="panel"><div class="table-wrap"><table><thead><tr><th>테마명</th><th>분류</th><th>정가</th><th>할인가</th><th>상태</th><th></th></tr></thead><tbody id="invitation-themes"></tbody></table></div></div></section>
         <section id="view-postcards" class="view"><div class="section-heading"><div><p class="eyebrow">POSTCARD THEMES</p><h2>엽서 테마 관리</h2></div><button class="primary" data-add="postcard">기본 테마 추가</button></div><div class="panel"><div class="table-wrap"><table><thead><tr><th>테마명</th><th>규격</th><th>정가</th><th>할인가</th><th>상태</th><th></th></tr></thead><tbody id="postcard-themes"></tbody></table></div></div></section>
@@ -50,8 +50,8 @@
           <img src="../assets/img/logo.svg" alt="소중한네시간" height="22" />
           <p>온레터 | 마음을 담아, 오래 기억될 초대.</p>
           <nav class="footer-legal" aria-label="정책 및 약관">
-            <a href="../privacy.html">개인정보취급방침</a>
-            <a href="../terms.html">이용약관</a>
+            <a href="../privacy">개인정보취급방침</a>
+            <a href="../terms">이용약관</a>
           </nav>
         </div>
         <ul class="footer-business">

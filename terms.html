@@ -2,7 +2,7 @@
 <html lang="ko">
   <head>
     <script>
-      if (["onletter.store", "www.onletter.store"].includes(location.hostname) && location.pathname.endsWith(".html")) {
+      if (location.protocol !== "file:" && location.pathname.endsWith(".html")) {
         const path = location.pathname.replace(/\/index\.html$/, "/").replace(/\.html$/, "");
         history.replaceState(history.state, "", path + location.search + location.hash);
       }
@@ -52,7 +52,7 @@
       </section>
       <section id="privacy">
         <h2>제5조 (개인정보 보호)</h2>
-        <p>개인정보의 처리와 이용자의 권리에 관한 사항은 <a href="./privacy.html">개인정보 처리방침</a>에 따릅니다. 모바일 초대장 링크를 공유하기 전에 초대장에 공개되는 정보를 확인해 주세요.</p>
+        <p>개인정보의 처리와 이용자의 권리에 관한 사항은 <a href="./privacy">개인정보 처리방침</a>에 따릅니다. 모바일 초대장 링크를 공유하기 전에 초대장에 공개되는 정보를 확인해 주세요.</p>
       </section>
       <section id="refund">
         <h2>제6조 (교환, 결제 취소 및 환불)</h2>

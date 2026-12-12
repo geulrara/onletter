@@ -2,7 +2,7 @@
 <html lang="ko">
   <head>
     <script>
-      if (["onletter.store", "www.onletter.store"].includes(location.hostname) && location.pathname.endsWith(".html")) {
+      if (location.protocol !== "file:" && location.pathname.endsWith(".html")) {
         const path = location.pathname.replace(/\/index\.html$/, "/").replace(/\.html$/, "");
         history.replaceState(history.state, "", path + location.search + location.hash);
       }
@@ -40,7 +40,7 @@
   </head>
   <body>
     <header>
-      <a class="logo" href="./index.html">온레터</a>
+      <a class="logo" href="./">온레터</a>
       <button
         class="outline menu-toggle"
         type="button"
@@ -51,9 +51,9 @@
       </button>
       <div class="header-menu" id="header-menu">
         <nav>
-          <a href="./index.html#themes">모바일 초대장</a>
-          <a href="./index.html#postcards">엽서 초대장</a>
-          <a href="./index.html#faq">자주 묻는 질문</a>
+          <a href="./#themes">모바일 초대장</a>
+          <a href="./#postcards">엽서 초대장</a>
+          <a href="./#faq">자주 묻는 질문</a>
         </nav>
         <div class="header-actions">
           <button class="outline" id="my-invites">내 초대장</button>
@@ -61,7 +61,7 @@
       </div>
     </header>
     <main class="theme-preview" aria-labelledby="preview-title">
-      <a href="./index.html#themes">← 테마 목록</a>
+      <a href="./#themes">← 테마 목록</a>
       <h1 id="preview-title">에버 애프터</h1>
       <div id="theme-preview">
         <p role="status">테마를 불러오는 중입니다.</p>

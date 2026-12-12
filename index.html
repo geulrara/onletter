@@ -2,7 +2,7 @@
 <html lang="ko">
   <head>
     <script>
-      if (["onletter.store", "www.onletter.store"].includes(location.hostname) && location.pathname.endsWith(".html")) {
+      if (location.protocol !== "file:" && location.pathname.endsWith(".html")) {
         const path = location.pathname.replace(/\/index\.html$/, "/").replace(/\.html$/, "");
         history.replaceState(history.state, "", path + location.search + location.hash);
       }
@@ -372,8 +372,8 @@
             <img src="./assets/img/logo.svg" alt="소중한네시간" height="22" />
             <p>온레터 | 마음을 담아, 오래 기억될 초대.</p>
             <nav class="footer-legal" aria-label="정책 및 약관">
-              <a href="./privacy.html" data-policy>개인정보취급방침</a>
-              <a href="./terms.html" data-policy>이용약관</a>
+              <a href="./privacy" data-policy>개인정보취급방침</a>
+              <a href="./terms" data-policy>이용약관</a>
             </nav>
           </div>
           <ul class="footer-business">

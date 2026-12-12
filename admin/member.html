@@ -2,10 +2,10 @@
 <html lang="ko">
   <head>
     <script>
-      if (["onletter.store", "www.onletter.store"].includes(location.hostname) && location.pathname.endsWith(".html")) {
+      if (location.protocol !== "file:" && location.pathname.endsWith(".html")) {
         const path = location.pathname.replace(/\/index\.html$/, "/").replace(/\.html$/, "");
         history.replaceState(history.state, "", path + location.search + location.hash);
       }
-    </script><meta charset="utf-8" /><meta http-equiv="refresh" content="0; url=./index.html#members" /><title>회원 관리 | 온레터 관리자</title></head>
-  <body><a href="./index.html#members">회원 관리로 이동</a></body>
+    </script><meta charset="utf-8" /><meta http-equiv="refresh" content="0; url=./#members" /><title>회원 관리 | 온레터 관리자</title></head>
+  <body><a href="./#members">회원 관리로 이동</a></body>
 </html>

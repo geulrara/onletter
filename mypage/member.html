@@ -2,7 +2,7 @@
 <html lang="ko">
   <head>
     <script>
-      if (["onletter.store", "www.onletter.store"].includes(location.hostname) && location.pathname.endsWith(".html")) {
+      if (location.protocol !== "file:" && location.pathname.endsWith(".html")) {
         const path = location.pathname.replace(/\/index\.html$/, "/").replace(/\.html$/, "");
         history.replaceState(history.state, "", path + location.search + location.hash);
       }
@@ -19,8 +19,8 @@
   </head>
   <body>
     <main class="member-shell">
-      <a class="brand" href="../index.html">온레터</a>
-      <div class="member-head"><div><p class="eyebrow">MY PAGE</p><h1>회원정보·배송지</h1></div><a class="outline" href="../account/index.html">마이페이지</a></div>
+      <a class="brand" href="../">온레터</a>
+      <div class="member-head"><div><p class="eyebrow">MY PAGE</p><h1>회원정보·배송지</h1></div><a class="outline" href="../account/">마이페이지</a></div>
       <section class="card"><h2>회원정보</h2><p id="member-id" class="notice"></p><form id="password-form"><h3>비밀번호 변경</h3><label>현재 비밀번호<input name="currentPassword" type="password" required autocomplete="current-password" /></label><label>새 비밀번호<input name="newPassword" type="password" required autocomplete="new-password" /><small class="password-help">영문, 숫자, 특수기호를 포함해 6자리 이상</small></label><label>새 비밀번호 확인<input name="newPasswordConfirmation" type="password" required autocomplete="new-password" /></label><button class="primary" type="submit">비밀번호 변경</button><p id="password-status" class="notice" role="status"></p></form></section>
       <section class="card"><div class="section-heading"><div><h2>배송지 관리</h2><p class="notice">주문 제작 시 기본 배송지를 자동으로 불러옵니다.</p></div><button class="primary" id="new-address" type="button">배송지 추가</button></div><div id="address-list" class="address-list"></div><form id="address-form" class="address-form" hidden><h3 id="address-form-title">배송지 추가</h3><input type="hidden" name="id" /><label>배송지 이름<input name="label" value="기본 배송지" maxlength="40" required /></label><label>받는 분<input name="recipientName" maxlength="40" required /></label><label>연락처<input name="phone" inputmode="tel" maxlength="30" required /></label><label>우편번호<input name="postalCode" inputmode="numeric" maxlength="20" /></label><label>주소<input name="address" maxlength="180" required /></label><label>상세 주소<input name="addressDetail" maxlength="120" /></label><label class="check-row"><input name="isDefault" type="checkbox" /> 기본 배송지로 설정</label><div class="form-actions"><button class="outline" id="cancel-address" type="button">취소</button><button class="primary" type="submit">저장</button></div><p id="address-status" class="notice" role="status"></p></form></section>
     </main>

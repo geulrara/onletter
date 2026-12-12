@@ -404,7 +404,7 @@ function link(d) {
       : document.querySelector('meta[name="payment-api-url"]')?.content.trim();
     if (api) return `${api.replace(/\/$/, "")}/${d.publishedPath}`;
   }
-  const url = new URL(document.getElementById("theme-preview") ? "./index.html" : location.pathname, location.href);
+  const url = new URL(document.getElementById("theme-preview") ? "./" : location.pathname, location.href);
   url.hash = d.editSecret ? "invitation=" + d.id : "invite=" + btoa(unescape(encodeURIComponent(JSON.stringify(d))));
   return url.href;
 }
@@ -466,7 +466,7 @@ function toast(s) {
 function showExpiredInvitation() {
   document.title = "초대장이 만료되었습니다 — 온레터";
   document.getElementById("app").innerHTML =
-    '<article class="guest"><div class="eyebrow">ON LETTER</div><h1>초대장이 만료되었습니다</h1><p>공개 기간이 끝났거나 이 초대장을 찾을 수 없습니다.</p><a class="outline" href="./index.html#themes">온레터 메인으로</a></article>';
+    '<article class="guest"><div class="eyebrow">ON LETTER</div><h1>초대장이 만료되었습니다</h1><p>공개 기간이 끝났거나 이 초대장을 찾을 수 없습니다.</p><a class="outline" href="./#themes">온레터 메인으로</a></article>';
 }
 async function guest() {
   if (guestExpiryTimer !== null) window.clearTimeout(guestExpiryTimer);
@@ -1503,11 +1503,11 @@ async function initializeThemes() {
       return;
     }
     const trigger = event.target.closest("[data-preview-theme]");
-    if (trigger) location.assign(`./preview.html?theme=${trigger.dataset.previewTheme}`);
+    if (trigger) location.assign(`./preview?theme=${trigger.dataset.previewTheme}`);
   });
   cards.addEventListener("keydown", (event) => {
     if (event.key === "Enter" && event.target.matches(".thumb")) {
-      location.assign(`./preview.html?theme=${event.target.dataset.previewTheme}`);
+      location.assign(`./preview?theme=${event.target.dataset.previewTheme}`);
     }
   });
   document.getElementById("mbody").addEventListener("click", (event) => {

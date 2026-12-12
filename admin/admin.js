@@ -1,4 +1,4 @@
-if(sessionStorage.getItem("onletter-admin")!=="geulrara") location.replace("./login.html");
+if(sessionStorage.getItem("onletter-admin")!=="geulrara") location.replace("./login");
 const keys={themes:"onletter-admin-themes",postcards:"onletter-admin-postcards",payments:"onletter-payments"};
 const read=(key,fallback)=>{try{return JSON.parse(localStorage.getItem(key))||fallback}catch{return fallback}};
 const write=(key,value)=>localStorage.setItem(key,JSON.stringify(value));
