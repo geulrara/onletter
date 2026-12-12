@@ -176,7 +176,7 @@ function chooseDesign(index) {
   photoField.hidden = photoHelp.hidden = index === 2;
   photoHelp.textContent = index === 3
     ? "JPG·PNG·WebP, 장당 15MB 이하. 프레임마다 사진 한 장을 넣어 주세요."
-    : "JPG·PNG·WebP, 15MB 이하. 로그인 후 사진을 선택하면 Google Gemini로 전송해 흑백 일러스트를 생성합니다.";
+    : "JPG·PNG·WebP, 15MB 이하. 사진은 앞면 · 아트라인으로 제작됩니다.";
   svgDownload.hidden = index !== 0 || !illustrationUrl;
   lineArt = photo && index === 0 ? (illustrationUrl ? photo : makeLineArt(photo, selectedStyle(), portrait)) : null;
   if (index === 2) applyCalligraphyInputDefaults(calligraphyThemes[calligraphyIndex]);

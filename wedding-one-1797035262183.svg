@@ -1,0 +1,159 @@
+<?xml version="1.0" encoding="UTF-8"?><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1500 1000" width="1500" height="1000">
+  <rect x="0" y="0" width="1500" height="1000" fill="#ffffff" />
+
+  
+  <g id="groom-body" stroke="#000000" stroke-linecap="round" stroke-linejoin="round">
+    
+    <path d="M 880 755 L 886 1000 L 1044 1000 L 1026 745 Z" fill="#ffffff" stroke-width="5" />
+    
+    <path d="M 946 765 C 950 845, 962 925, 986 1000" fill="none" stroke-width="3.5" />
+    <path d="M 996 815 C 994 885, 1002 945, 1018 1000" fill="none" stroke-width="3" />
+    <path d="M 882 768 L 896 768 C 894 850, 898 925, 904 1000 L 886 1000 Z" fill="#000000" stroke="none" />
+
+    
+    <path d="M 878 405 C 885 375, 920 345, 975 315 L 1004 302 C 1022 315, 1048 345, 1058 395 C 1066 445, 1062 515, 1052 585 L 1042 685 L 1052 752 C 1010 765, 932 772, 876 765 L 866 640 Z" fill="#ffffff" stroke-width="5" />
+
+    
+    <path d="M 876 764 C 920 770, 985 764, 1048 750 L 1046 760 C 985 774, 920 778, 876 772 Z" fill="#000000" stroke="none" />
+
+    
+    <path d="M 915 385 L 985 318 L 1004 302 L 1014 316 L 936 392 Z" fill="#ffffff" stroke-width="4" />
+    <path d="M 920 388 L 932 424 L 894 434 Z" fill="#ffffff" stroke-width="3.5" />
+    
+    <g id="groom-boutonniere">
+      <path d="M 898 424 C 896 416, 906 414, 910 420 C 915 414, 924 418, 920 426 C 924 432, 916 438, 910 434 C 904 438, 896 432, 898 424 Z" fill="#ffffff" stroke-width="2.5" />
+    </g>
+
+    
+    <path d="M 1018 445 C 1018 525, 1016 610, 1024 725" fill="none" stroke-width="3" />
+    <path d="M 955 612 L 992 608 L 992 622 L 955 626 Z" fill="#ffffff" stroke-width="2.5" />
+  </g>
+
+  
+  <g id="groom-head" stroke="#000000" stroke-linecap="round" stroke-linejoin="round">
+    
+    <path d="M 918 335 L 918 380 L 995 315 L 985 280 Z" fill="#ffffff" stroke-width="4.5" />
+    
+    <path d="M 870 226 C 864 256, 868 295, 882 324 C 895 346, 915 352, 938 340 C 962 326, 982 298, 992 268 C 1000 240, 995 205, 975 188 C 940 165, 882 180, 870 226 Z" fill="#ffffff" stroke-width="4.5" />
+    
+    <path d="M 976 254 C 986 244, 998 248, 996 266 C 994 282, 982 292, 973 288" fill="#ffffff" stroke-width="3.5" />
+    <path d="M 982 262 C 988 260, 988 272, 981 276" fill="none" stroke-width="2.5" />
+    
+    <path d="M 896 256 C 906 263, 918 262, 926 256" fill="none" stroke-width="3.5" />
+    <path d="M 892 242 C 905 236, 920 237, 932 243" fill="none" stroke-width="3.5" />
+    
+    <path d="M 885 268 C 882 282, 882 292, 892 295" fill="none" stroke-width="3" />
+    <path d="M 888 308 C 898 314, 910 313, 918 305" fill="none" stroke-width="3" />
+
+    
+    <path d="M 862 232 C 852 206, 865 174, 896 162 C 930 150, 976 158, 998 188 C 1012 206, 1012 238, 1002 262 C 996 276, 992 282, 986 285 L 986 250 C 980 244, 970 248, 968 258 L 958 240 C 948 220, 934 214, 916 218 C 906 220, 896 234, 888 238 C 884 226, 880 220, 872 226 C 868 230, 865 234, 862 232 Z" fill="#000000" stroke="#000000" stroke-width="3" />
+    <path d="M 884 182 C 910 168, 946 168, 974 184" fill="none" stroke="#ffffff" stroke-width="2.5" />
+    <path d="M 914 198 C 938 190, 962 198, 978 218" fill="none" stroke="#ffffff" stroke-width="2.5" />
+  </g>
+
+  
+  <g id="bride-skirt-and-bow" stroke="#000000" stroke-linecap="round" stroke-linejoin="round">
+    
+    <path d="M 678 725 C 650 815, 610 910, 572 1000 L 878 1000 C 865 925, 855 845, 848 785 Z" fill="#ffffff" stroke-width="5" />
+    
+    <path d="M 672 795 C 668 865, 658 935, 648 1000" fill="none" stroke-width="3.5" />
+    <path d="M 745 805 C 742 875, 745 940, 752 1000" fill="none" stroke-width="3.5" />
+    <path d="M 812 815 C 818 880, 825 940, 835 1000" fill="none" stroke-width="3" />
+    
+    <path d="M 675 732 C 725 756, 795 790, 852 820 L 854 842 C 795 808, 720 775, 668 754 Z" fill="#000000" stroke="none" />
+
+    
+    <path d="M 762 642 C 818 652, 898 700, 968 765 C 930 810, 882 850, 845 865 C 805 840, 765 785, 745 722 Z" fill="#ffffff" stroke-width="5" />
+    <path d="M 772 678 C 822 702, 875 745, 922 790" fill="none" stroke-width="3" />
+    <path d="M 762 708 C 800 742, 838 782, 872 820" fill="none" stroke-width="3" />
+
+    
+    <path d="M 725 648 C 668 625, 595 605, 528 592 C 538 652, 565 715, 610 755 C 662 742, 705 710, 732 675 Z" fill="#ffffff" stroke-width="5" />
+    <path d="M 555 638 C 608 650, 662 662, 712 665" fill="none" stroke-width="3" />
+    <path d="M 582 688 C 632 692, 678 688, 718 672" fill="none" stroke-width="3" />
+
+    
+    <path d="M 702 682 C 675 728, 650 775, 635 815 C 670 810, 712 792, 742 752 Z" fill="#ffffff" stroke-width="4.5" />
+    <path d="M 745 685 C 742 735, 748 785, 768 830 C 792 818, 810 795, 818 765 Z" fill="#ffffff" stroke-width="4.5" />
+
+    
+    <path d="M 722 632 C 740 622, 765 628, 772 648 C 776 668, 762 692, 742 694 C 722 694, 712 675, 714 652 Z" fill="#ffffff" stroke-width="5" />
+    <path d="M 728 650 C 742 654, 754 652, 764 646" fill="none" stroke-width="3" />
+  </g>
+
+  
+  <g id="bouquet" stroke="#000000" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M 526 734 C 512 730, 496 742, 498 756 C 484 764, 482 784, 494 794 C 486 808, 494 828, 510 832 C 514 848, 534 858, 550 850 C 562 862, 586 856, 592 840 C 608 838, 620 820, 614 804 C 626 792, 622 770, 608 762 C 610 746, 594 732, 578 736 C 566 722, 540 722, 526 734 Z" fill="#ffffff" stroke-width="4.5" />
+    
+    <path d="M 516 762 C 522 752, 538 754, 540 766 C 552 762, 562 774, 554 784" fill="none" stroke-width="2.5" />
+    <path d="M 508 796 C 518 788, 532 794, 530 806 C 542 806, 548 820, 536 828" fill="none" stroke-width="2.5" />
+    <path d="M 556 798 C 566 790, 582 794, 580 808 C 592 810, 594 824, 582 830" fill="none" stroke-width="2.5" />
+    <path d="M 564 756 C 574 750, 588 756, 586 768 C 596 770, 598 782, 588 788" fill="none" stroke-width="2.5" />
+    
+    <circle cx="536" cy="782" r="3" fill="#000000" stroke="none" />
+    <circle cx="566" cy="780" r="3" fill="#000000" stroke="none" />
+    <circle cx="552" cy="816" r="3" fill="#000000" stroke="none" />
+    <circle cx="520" cy="816" r="3" fill="#000000" stroke="none" />
+    
+    <path d="M 552 736 C 562 720, 582 722, 586 738 C 590 752, 578 766, 566 760" fill="#ffffff" stroke-width="3.5" />
+    <path d="M 578 756 C 590 772, 596 785, 602 800" fill="none" stroke-width="3.5" />
+  </g>
+
+  
+  <g id="bride-torso-and-arms" stroke="#000000" stroke-linecap="round" stroke-linejoin="round">
+    
+    <path d="M 730 395 C 718 425, 712 465, 714 510 C 716 555, 725 605, 738 640 L 840 620 C 865 565, 912 505, 932 460 C 920 432, 885 415, 855 412 C 825 410, 775 405, 730 395 Z" fill="#ffffff" stroke-width="4.5" />
+    
+    <path d="M 728 575 C 765 588, 810 578, 845 552" fill="none" stroke-width="3.5" />
+    
+    <path d="M 878 432 C 858 475, 835 520, 812 565" fill="none" stroke-width="3.5" />
+
+    
+    <path d="M 918 525 C 965 555, 1005 562, 1028 548 C 1048 532, 1062 495, 1066 462 L 1044 460 C 1038 492, 1024 518, 1005 526 C 982 534, 948 518, 922 496 Z" fill="#ffffff" stroke-width="4.5" />
+    
+    <path d="M 1044 462 C 1042 442, 1048 426, 1055 422 C 1062 420, 1066 432, 1068 446 C 1070 456, 1072 466, 1064 472" fill="#ffffff" stroke-width="4" />
+    <path d="M 1054 434 L 1056 452" fill="none" stroke-width="2.5" />
+    <path d="M 1060 436 L 1062 454" fill="none" stroke-width="2.5" />
+  </g>
+
+  
+  <g id="groom-arm" stroke="#000000" stroke-linecap="round" stroke-linejoin="round">
+    
+    <path d="M 968 422 C 950 475, 925 535, 892 568 C 858 592, 815 602, 772 602 L 770 644 C 828 652, 888 642, 932 606 C 972 572, 1002 510, 1022 448" fill="#ffffff" stroke-width="5" />
+    
+    <path d="M 915 552 C 928 565, 935 582, 938 598" fill="none" stroke-width="3.5" />
+    <path d="M 782 604 L 782 645" fill="none" stroke-width="3" />
+    
+    <path d="M 772 605 C 756 602, 742 608, 738 618 C 735 628, 745 638, 768 640" fill="#ffffff" stroke-width="4" />
+    <path d="M 744 618 L 760 618" fill="none" stroke-width="2.5" />
+    <path d="M 744 628 L 760 628" fill="none" stroke-width="2.5" />
+  </g>
+
+  
+  <g id="bride-head-and-hair" stroke="#000000" stroke-linecap="round" stroke-linejoin="round">
+    
+    <path d="M 812 275 C 835 270, 862 282, 875 305 C 882 318, 885 332, 896 346 C 902 354, 898 360, 890 364 C 892 372, 890 378, 884 382 C 884 392, 876 402, 862 404 C 842 406, 825 415, 812 432 L 758 415 L 778 345 Z" fill="#ffffff" stroke-width="4.5" />
+    
+    <path d="M 832 406 C 852 402, 872 396, 882 385 C 875 405, 855 414, 832 414 Z" fill="#000000" stroke="none" />
+    
+    <path d="M 852 344 C 860 350, 870 350, 878 344" fill="none" stroke-width="3.5" />
+    <path d="M 854 328 C 864 324, 875 326, 882 332" fill="none" stroke-width="3" />
+    
+    <path d="M 876 376 C 882 376, 886 375, 890 374" fill="none" stroke-width="3" />
+
+    
+    <path d="M 856 268 C 838 242, 795 238, 762 256 C 735 272, 725 308, 728 348 C 730 385, 718 420, 704 456 C 690 492, 692 528, 696 565 C 698 595, 682 620, 688 645 C 694 662, 715 668, 728 655 C 742 642, 740 612, 756 588 C 772 562, 770 525, 768 488 C 765 450, 772 415, 792 388 C 810 364, 828 338, 838 308 C 845 288, 862 280, 875 284 C 872 275, 864 270, 856 268 Z" fill="#000000" stroke="#000000" stroke-width="4" />
+
+    
+    <path d="M 762 292 C 748 335, 745 385, 732 435 C 720 482, 718 532, 712 585" fill="none" stroke="#ffffff" stroke-width="3" />
+    <path d="M 782 338 C 765 385, 755 435, 752 485 C 748 535, 735 585, 718 632" fill="none" stroke="#ffffff" stroke-width="2.5" />
+
+    
+    <g id="hair-flowers">
+      <path d="M 762 320 C 768 310, 782 312, 784 322 C 796 318, 808 326, 804 338 C 816 340, 822 354, 812 362 C 816 374, 802 384, 792 376 C 788 388, 770 390, 766 378 C 752 382, 742 368, 750 356 C 740 346, 746 330, 758 330 Z" fill="#ffffff" stroke="#000000" stroke-width="3.5" />
+      <path d="M 764 342 C 770 336, 780 338, 780 346 C 788 346, 792 356, 784 362" fill="none" stroke="#000000" stroke-width="2.5" />
+      <circle cx="766" cy="356" r="2.5" fill="#000000" stroke="none" />
+      <circle cx="792" cy="342" r="2.5" fill="#000000" stroke="none" />
+    </g>
+  </g>
+</svg>
