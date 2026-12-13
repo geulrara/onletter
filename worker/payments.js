@@ -117,8 +117,14 @@ export class PaymentOrder {
         order.status = payment.status;
         order.paymentKey = paymentKey;
         await this.state.storage.put("order", order);
-        if (this.env.DB && order.product === "postcard-print" && order.status === "DONE") {
-          await this.env.DB.prepare("INSERT OR REPLACE INTO orders (id, owner_id, product, amount, status, customer_name, customer_phone, shipping_address) VALUES (?, ?, ?, ?, ?, ?, ?, ?)").bind(order.orderId, order.ownerId || null, order.product, order.amount, "PAYMENT_COMPLETE", order.customerName || "", order.customerPhone || "", order.shippingAddress || "").run();
+        if (this.env.DB && (order.product === "postcard-print" || order.product === "postcard") && order.status === "DONE") {
+          if (order.product === "postcard-print") {
+            await this.env.DB.prepare("INSERT OR REPLACE INTO orders (id, owner_id, product, amount, status, customer_name, customer_phone, shipping_address) VALUES (?, ?, ?, ?, ?, ?, ?, ?)").bind(order.orderId, order.ownerId || null, order.product, order.amount, "PAYMENT_COMPLETE", order.customerName || "", order.customerPhone || "", order.shippingAddress || "").run();
+          }
+          if (order.ownerId) {
+            await this.env.DB.prepare("CREATE TABLE IF NOT EXISTS postcard_illustration_quotas (user_id TEXT PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE, used_count INTEGER NOT NULL DEFAULT 0, updated_at TEXT NOT NULL DEFAULT (datetime('now')))").run();
+            await this.env.DB.prepare("INSERT INTO postcard_illustration_quotas (user_id, used_count, updated_at) VALUES (?, 0, datetime('now')) ON CONFLICT(user_id) DO UPDATE SET used_count = 0, updated_at = datetime('now')").bind(order.ownerId).run();
+          }
         }
         return result();
       } catch {

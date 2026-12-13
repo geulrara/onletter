@@ -1,4 +1,3 @@
-if(sessionStorage.getItem("onletter-admin")!=="geulrara") location.replace("./login");
 const keys={themes:"onletter-admin-themes",postcards:"onletter-admin-postcards",payments:"onletter-payments"};
 const read=(key,fallback)=>{try{return JSON.parse(localStorage.getItem(key))||fallback}catch{return fallback}};
 const write=(key,value)=>localStorage.setItem(key,JSON.stringify(value));
@@ -13,6 +12,11 @@ function renderPayments(list){document.getElementById("payments").innerHTML=list
 const catalogBase = /^(localhost|127\.0\.0\.1)$/.test(location.hostname) ? "http://127.0.0.1:8787" : "https://onletter-geocode.onletter.workers.dev";
 async function catalogRequest(path = "", method = "GET", data) {
   const response = await fetch(catalogBase + "/api/admin/catalog" + path, { method, credentials: "include", headers: {"Content-Type":"application/json"}, body: JSON.stringify(data) });
+  if (response.status === 401 || response.status === 403) {
+    sessionStorage.removeItem("onletter-admin");
+    location.replace("./login.html");
+    throw new Error("관리자 계정으로 다시 로그인해 주세요.");
+  }
   if (!response.ok) throw new Error((await response.json()).error || "테마 요청에 실패했습니다.");
   return response.json();
 }
@@ -74,4 +78,6 @@ document.body.onclick = async event => {
   } catch (error) { alert(error.message); } finally { button.disabled = false; }
 };
 document.body.onchange=e=>{const select=e.target.closest("[data-payment-status]");if(select){const list=orders();list[Number(select.dataset.paymentStatus)].status=select.value;write(keys.payments,list);render()}const shipping=e.target.closest("[data-shipping-field]");if(shipping){const list=orders();list[Number(shipping.dataset.index)][shipping.dataset.shippingField]=shipping.value.trim();write(keys.payments,list);render()}};render();
-refreshCatalog().catch(error => alert(error.message));
+refreshCatalog().catch(error => {
+  if (sessionStorage.getItem("onletter-admin")) alert(error.message);
+});

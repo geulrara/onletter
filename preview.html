@@ -2,7 +2,11 @@
 <html lang="ko">
   <head>
     <script>
-      if (location.protocol !== "file:" && location.pathname.endsWith(".html")) {
+      if (
+        location.protocol !== "file:" &&
+        !/^(localhost|127\.0\.0\.1)$/.test(location.hostname) &&
+        location.pathname.endsWith(".html")
+      ) {
         const path = location.pathname.replace(/\/index\.html$/, "/").replace(/\.html$/, "");
         history.replaceState(history.state, "", path + location.search + location.hash);
       }
@@ -31,16 +35,21 @@
     <meta name="twitter:description" content="온레터 초대장 테마를 미리보고 나만의 모바일 초대장을 완성해 보세요." />
     <meta name="twitter:image" content="https://onletter.store/assets/img/logo_symbol.png" />
     <link rel="icon" type="image/png" href="./assets/img/logo_symbol.png" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link rel="stylesheet" href="./assets/css/common/common.css" />
-    <link rel="stylesheet" href="./assets/css/pages/style.css?v=green-guides" />
+    <link rel="stylesheet" href="./assets/css/pages/style.css?v=20261214" />
     <link rel="stylesheet" href="./assets/css/themes/type_01.css" />
     <link rel="stylesheet" href="./assets/css/themes/type_02.css" />
     <link rel="stylesheet" href="./assets/css/themes/type_03.css?v=warm-paper" />
     <link rel="stylesheet" href="./assets/css/themes/type_04.css" />
+    <link rel="stylesheet" href="./assets/css/components/account-auth.css?v=20261214" />
+    <script defer src="./assets/js/phone-input.js?v=20261214"></script>
+    <script defer src="./assets/js/login-id.js?v=20261214"></script>
   </head>
   <body>
     <header>
-      <a class="logo" href="./">온레터</a>
+      <a class="logo" href="./index.html">온레터</a>
       <button
         class="outline menu-toggle"
         type="button"
@@ -51,17 +60,17 @@
       </button>
       <div class="header-menu" id="header-menu">
         <nav>
-          <a href="./#themes">모바일 초대장</a>
-          <a href="./#postcards">엽서 초대장</a>
-          <a href="./#faq">자주 묻는 질문</a>
+          <a href="./index.html#themes">모바일 초대장</a>
+          <a href="./index.html#postcards">엽서 초대장</a>
+          <a href="./index.html#faq">자주 묻는 질문</a>
         </nav>
         <div class="header-actions">
-          <button class="outline" id="my-invites">내 초대장</button>
+          <button class="outline" id="my-invites" hidden>나의정보</button>
         </div>
       </div>
     </header>
     <main class="theme-preview" aria-labelledby="preview-title">
-      <a href="./#themes">← 테마 목록</a>
+      <a href="./index.html#themes">← 테마 목록</a>
       <h1 id="preview-title">에버 애프터</h1>
       <div id="theme-preview">
         <p role="status">테마를 불러오는 중입니다.</p>
@@ -105,6 +114,7 @@
     <script src="./assets/js/type_02.js"></script>
     <script src="./assets/js/type_03.js"></script>
     <script src="./assets/js/type_04.js"></script>
-    <script defer src="./assets/js/slides.js?v=invitation-retention"></script>
+    <script defer src="./assets/js/slides.js?v=20261214"></script>
+    <script defer src="./assets/js/account-auth.js?v=20261214"></script>
   </body>
 </html>

@@ -69,7 +69,7 @@
               {
                 "@type": "Question",
                 "name": "완성 후 내용을 수정할 수 있나요?",
-                "acceptedAnswer": { "@type": "Answer", "text": "상단의 내 초대장에서 수정할 수 있습니다. 수정 후 새로 발급되는 링크를 다시 공유해주세요." }
+                "acceptedAnswer": { "@type": "Answer", "text": "상단의 나의정보에서 수정할 수 있습니다. 수정 후 새로 발급되는 링크를 다시 공유해주세요." }
               },
               {
                 "@type": "Question",
@@ -82,8 +82,10 @@
       }
     </script>
     <link rel="icon" type="image/png" href="./assets/img/logo_symbol.png" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link rel="stylesheet" href="./assets/css/common/common.css" />
-    <link rel="stylesheet" href="./assets/css/pages/style.css?v=postcard-card-bg" />
+    <link rel="stylesheet" href="./assets/css/pages/style.css?v=20261214" />
     <link rel="stylesheet" href="./assets/css/components/postcards.css?v=preview-border" />
     <link
       rel="stylesheet"
@@ -92,8 +94,9 @@
     <link rel="stylesheet" href="./assets/css/themes/type_02.css" />
     <link rel="stylesheet" href="./assets/css/themes/type_03.css?v=warm-paper" />
     <link rel="stylesheet" href="./assets/css/themes/type_04.css" />
-    <link rel="stylesheet" href="./assets/css/components/account-auth.css" />
-    <script defer src="./assets/js/login-id.js"></script>
+    <link rel="stylesheet" href="./assets/css/components/account-auth.css?v=20261214" />
+    <script defer src="./assets/js/phone-input.js?v=20261214"></script>
+    <script defer src="./assets/js/login-id.js?v=20261214"></script>
 
   </head>
   <body>
@@ -108,7 +111,7 @@
           <a href="#faq">자주 묻는 질문</a>
           </nav>
           <div class="header-actions">
-            <button class="outline" id="my-invites">내 초대장</button>
+            <button class="outline" id="my-invites" hidden>나의정보</button>
           </div>
         </div>
       </header>
@@ -122,8 +125,8 @@
                 우리다운 시작을, 가장 아름답게 전하세요.<br />취향을 담은 모바일 초대장을 온레터에서 만나보세요.
               </p>
               <div class="hero-cta-group" id="hero-cta-group">
-                <button class="primary cta" id="browse-themes" type="button">모바일 초대장 만들기</button>
-                <button class="primary cta" id="browse-postcards" type="button">초대장 엽서 만들기</button>
+                <a class="primary cta" id="browse-themes" href="#themes">모바일 초대장 만들기</a>
+                <a class="primary cta" id="browse-postcards" href="#postcards">초대장 엽서 만들기</a>
               </div>
               <div class="fine">테마 미리보기는 무료로, 시작은 가볍게.</div>
             </div>
@@ -343,7 +346,7 @@
           </details>
           <details>
             <summary>완성 후 내용을 수정할 수 있나요?</summary>
-            <p>상단의 내 초대장에서 수정할 수 있습니다. 수정 후 새로 발급되는 링크를 다시 공유해주세요.</p>
+            <p>상단의 나의정보에서 수정할 수 있습니다. 수정 후 새로 발급되는 링크를 다시 공유해주세요.</p>
           </details>
           <details>
             <summary>교환 및 환불을 어떻게 받을 수 있나요?</summary>
@@ -405,9 +408,9 @@
     <script src="./assets/js/type_02.js"></script>
     <script src="./assets/js/type_03.js"></script>
     <script src="./assets/js/type_04.js"></script>
-    <script src="./assets/js/slides.js?v=hero-postcard"></script>
-    <script defer src="./assets/js/account-auth.js"></script>
-    <script type="module" src="./assets/js/postcards.js?v=hero-postcard"></script>
+    <script src="./assets/js/slides.js?v=20261214"></script>
+    <script defer src="./assets/js/account-auth.js?v=20261214"></script>
+    <script type="module" src="./assets/js/postcards.js?v=20261214"></script>
     <script defer src="./assets/js/footer-policies.js"></script>
   </body>
 </html>

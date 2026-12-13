@@ -21,6 +21,7 @@ nav a:hover { color: #7b925b; }
 }
 .header-actions { display: flex; align-items: center; justify-content: flex-end; gap: 10px; }
 .outline { background: white; border: 1px solid var(--line); padding: 10px 20px; border-radius: 5px; font-size: 14px; }
+#app:has(main > .mypage-section) #my-invites { background: var(--green); border-color: var(--green); color: white; }
 
 /* 메인 소개와 초대장 이미지 */
 .hero { background: var(--paper); overflow: hidden; }
@@ -30,7 +31,9 @@ nav a:hover { color: #7b925b; }
 .hero h1 em { font-style: normal; color: #6e8755; }
 .desc { color: #7a8077; line-height: 1.9; font-size: 15px; }
 .primary { background: var(--green); color: white; padding: 16px 27px; border-radius: 5px; font-weight: 500; }
+button.primary { height: auto; min-height: var(--control-height); padding-block: 10px; }
 .cta { display: inline-flex; align-items: center; justify-content: center; min-height: 56px; padding: 14px 24px; font-size: 16px; line-height: 1.4; text-align: center; }
+.hero #browse-themes, .hero #browse-postcards { border-radius: 30px; }
 .hero #browse-themes { background: #8b9f4e; border: 1px solid var(--line); color: white; }
 .hero-cta-group { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 21px; }
 .hero .primary { margin-top: 0; }
@@ -120,7 +123,7 @@ dialog::backdrop { background: #1b2e2680; backdrop-filter: blur(4px); }
 .address-search-form { display: grid; gap: 12px; }
 .address-search-form .field { margin: 0; }
 .address-search-results { display: grid; gap: 8px; margin-top: 18px; color: #70786e; font-size: 0.85rem; }
-.address-search-result { display: grid; gap: 4px; width: 100%; padding: 12px 14px; border: 1px solid var(--line); border-radius: 7px; background: #fff; color: var(--ink); text-align: left; }
+.address-search-result { display: grid; gap: 4px; width: 100%; height: auto; padding: 12px 14px; border: 1px solid var(--line); border-radius: 7px; background: #fff; color: var(--ink); text-align: left; overflow-wrap: anywhere; }
 .address-search-result:hover, .address-search-result:focus-visible { border-color: var(--green); background: #f7f9f3; }
 .address-search-result span { color: #788077; font-size: 0.78rem; }
 .workflow { display: grid; grid-template-columns: 260px 1fr; gap: 35px; }
@@ -133,11 +136,13 @@ dialog::backdrop { background: #1b2e2680; backdrop-filter: blur(4px); }
 .wide { width: 100%; }
 .notice { font-size: 12px; color: #8a8c82; line-height: 1.8; }
 .field { display: block; font-size: 13px; margin: 13px 0; }
-.field input, .field textarea, .field select { display: block; width: 100%; border: 1px solid #dce1d7; border-radius: 5px; padding: var(--control-padding); margin-top: 7px; background: white; color: var(--ink); }
+.field input, .field textarea, .field select, .mypage-form input { width: 100%; border: 1px solid #dce1d7; border-radius: 5px; background: #fff; color: var(--ink); }
+.field input, .field textarea, .field select { display: block; padding: var(--control-padding); margin-top: 7px; }
 .fields { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
 .preview-address-field { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: end; gap: 10px; margin-top: 10px; }
 .preview-address-field .field { min-width: 0; }
-.preview-address-field input:disabled { background: #f1f3eb; cursor: not-allowed; }
+input:disabled { background-color: #f2f2f2; }
+.preview-address-field input:disabled { cursor: not-allowed; }
 .preview-address-field button { height: 42px; margin: 0 0 13px; white-space: nowrap; }
 .checks { font-size: 13px; line-height: 1.8; display: block; margin: 18px 0; }
 .toast { position: fixed; bottom: 25px; left: 50%; transform: translateX(-50%); background: #263d34; color: white; padding: 13px 24px; border-radius: 8px; z-index: 99; font-size: 14px; }
@@ -381,4 +386,99 @@ dialog::backdrop { background: #1b2e2680; backdrop-filter: blur(4px); }
 .checkout-phone .preview-gallery-item > img { display: block; width: 100%; height: 100%; object-fit: cover; }
 @media (max-width: 800px) {
   .checkout-workflow { grid-template-columns: minmax(0, 1fr); }
+}
+
+/* 마이페이지 */
+main:has(.mypage-section), main:has(.signup-section) { background: var(--paper); }
+.mypage-section, .signup-section { display: grid; gap: 22px; }
+.signup-section { max-width: 720px; }
+.signup-email-fieldset { margin: 0; padding: 0; border: 0; min-width: 0; display: grid; gap: 8px; }
+.signup-email-fieldset legend { padding: 0; margin-bottom: 6px; font-size: 13px; color: var(--muted); }
+.signup-email-row, .signup-field-row { display: flex; align-items: center; gap: 8px; }
+.signup-email-row input, .signup-email-row select, .signup-field-row input {
+  flex: 1;
+  width: 0;
+  min-width: 0;
+  border: 1px solid #dce1d7;
+  border-radius: 5px;
+  background: #fff;
+  color: var(--ink);
+}
+.signup-email-row button, .signup-field-row button { flex: 0 0 auto; white-space: nowrap; }
+.signup-email-row[hidden], .signup-field-row[hidden] { display: none; }
+.signup-timer { font-size: 13px; font-weight: 600; font-variant-numeric: tabular-nums; color: #E53935; white-space: nowrap; }
+.mypage-form button:disabled { opacity: 0.55; cursor: default; }
+.mypage-head { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 16px; }
+.mypage-head h1 {
+  margin: 8px 0 0;
+  font-family: "Noto Serif KR", serif;
+  font-size: 32px;
+  font-weight: 500;
+  letter-spacing: -1px;
+}
+.mypage-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.mypage-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  padding: 28px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: #fff;
+}
+.mypage-card { padding: 24px 0; }
+.mypage-card:first-child { padding-top: 0; }
+.mypage-card:last-child { padding-bottom: 0; }
+.mypage-card + .mypage-card { border-top: 1px solid var(--line); }
+.mypage-card h2 { margin: 0 0 16px; font-size: 20px; letter-spacing: -0.4px; }
+.mypage-card h3 { margin: 20px 0 12px; font-size: 16px; }
+.mypage-card-head { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 12px; margin-bottom: 16px; }
+.mypage-card-head h2 { margin: 0 0 4px; }
+.mypage-card-head .notice { margin: 0; }
+.mypage-card .primary { padding: 10px 16px; }
+.mypage-list { display: grid; gap: 12px; }
+.mypage-item {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 16px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: #fcfcf8;
+}
+.mypage-item strong { display: block; font-size: 15px; }
+.mypage-item .notice { margin: 4px 0 0; }
+.mypage-item-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.mypage-address-item { display: grid; gap: 6px; padding: 16px; border: 1px solid var(--line); border-radius: 10px; background: #fcfcf8; }
+.mypage-address-item.is-default { border-color: var(--green); box-shadow: inset 3px 0 var(--green); }
+.mypage-address-item p { margin: 0; font-size: 14px; line-height: 1.6; }
+.mypage-form { display: grid; gap: 12px; }
+.mypage-form[hidden] { display: none; }
+.mypage-address-form { margin-top: 18px; padding-top: 18px; border-top: 1px solid var(--line); }
+.mypage-form label { display: grid; gap: 6px; font-size: 13px; color: var(--muted); }
+.mypage-form .preview-address-field { margin-top: 0; }
+.mypage-form .preview-address-field .field { margin: 0; }
+.mypage-form .preview-address-field .field input { margin-top: 0; }
+.mypage-form .preview-address-field button { margin: 0; }
+.mypage-form label.mypage-check { display: flex; align-items: center; gap: 8px; color: var(--ink); }
+.mypage-form label.mypage-check input { width: auto; height: auto; }
+.mypage-form-actions { display: flex; justify-content: flex-end; gap: 8px; }
+.mypage-help { color: var(--muted); font-size: 12px; line-height: 1.5; }
+.mypage-help.is-error { color: #E53935; }
+.mypage-help.is-success { color: #00A86B; }
+.mypage-form input.is-error { border-color: #E53935; }
+.mypage-form input.is-success { border-color: #00A86B; }
+.mypage-status {
+  display: inline-block;
+  margin-top: 8px;
+  padding: 4px 10px;
+  border-radius: 99px;
+  background: #edf4ec;
+  color: var(--green);
+  font-size: 12px;
+}
+@media (max-width: 800px) {
+  .mypage-grid { padding: 20px; }
+  .mypage-head h1 { font-size: 26px; }
 }

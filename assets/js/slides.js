@@ -408,11 +408,13 @@ function link(d) {
   url.hash = d.editSecret ? "invitation=" + d.id : "invite=" + btoa(unescape(encodeURIComponent(JSON.stringify(d))));
   return url.href;
 }
+let refreshMyPageView = null;
 function complete(d) {
   if (!d.expiresAt) {
     const expiresAt = invitationExpiry(d.date);
     if (expiresAt) d.expiresAt = expiresAt.toISOString();
   }
+  refreshMyPageView?.();
   const url = link(d);
   const publicPath = d.publishedPath || "user/wedding/YYYY-MM-DD_HH-mm/index.html";
   show(
@@ -429,25 +431,6 @@ function complete(d) {
           `<textarea class="share-link" readonly>${esc(url)}</textarea><p>링크를 선택해 복사해주세요.</p>`,
         );
       });
-}
-function myInvites() {
-  if (!sessionStorage.getItem("onletter-user")) {
-    location.assign("./account/index.html");
-    return;
-  }
-  cleanExpiredInvitations();
-  const list = JSON.parse(localStorage.getItem(invitationStorageKey) || "[]");
-  show(
-    "내 초대장",
-    list.length
-      ? list
-          .map(
-            (d) =>
-              `<div class="saved-item"><div><strong>${esc(d.names)}</strong><p class="notice">${esc(d.title)} · ${esc(d.date.replace("T", " "))}</p></div><div><button class="outline" data-saved-id="${esc(d.id)}">링크</button> <button class="outline" data-saved-id="${esc(d.id)}" data-edit>수정</button></div></div>`,
-          )
-          .join("")
-      : '<p class="desc">아직 만든 초대장이 없어요. 마음에 드는 테마를 골라 시작해보세요.</p>',
-  );
 }
 function openSaved(id, edit) {
   cleanExpiredInvitations();
@@ -547,7 +530,7 @@ const defaultPreviewNames = ["아름", "다운"];
 function contactInputs(index, name = "") {
   const label = ["신랑", "신부"][index] || `연락처 ${index + 1} 이름`;
   return `<label class="field">${label}<input data-contact-name="${index}" maxlength="30" value="${esc(name)}"></label>
-    <label class="field">전화번호<input type="tel" data-contact-phone="${index}" maxlength="20" placeholder="예) 010-1234-5678"></label>`;
+    <label class="field">전화번호<input type="tel" inputmode="numeric" data-contact-number data-contact-phone="${index}" /><small style="display:block">숫자만 입력하면 하이픈(-)이 자동으로 표시됩니다.</small></label>`;
 }
 
 function invitationPreviewNames() {
@@ -1348,6 +1331,1071 @@ async function initializeThemes() {
   const url = new URL("themes.json", scriptUrl);
   const cards = document.getElementById("cards");
   const previewMount = document.getElementById("theme-preview");
+  cleanExpiredInvitations();
+  document.getElementById("close-modal").onclick = () => modal.close();
+  const myInvitesButton = document.getElementById("my-invites");
+  const header = myInvitesButton.closest("header");
+  const headerActions = header.querySelector(".header-actions") || document.createElement("div");
+  headerActions.className = "header-actions";
+  if (!headerActions.parentElement) myInvitesButton.before(headerActions);
+  headerActions.append(myInvitesButton);
+  const loginButton = document.createElement("button");
+  loginButton.type = "button";
+  loginButton.className = "outline account-login";
+  const signupButton = document.createElement("a");
+  signupButton.className = "outline account-signup";
+  signupButton.href = "./index.html#signup";
+  signupButton.textContent = "회원가입";
+  const hasStoredAccount = () =>
+    Boolean(sessionStorage.getItem("onletter-user") || sessionStorage.getItem("onletter-admin"));
+  let signedIn = hasStoredAccount();
+  let signingOut = false;
+  let revision = 0;
+  const authBase = /^(localhost|127\.0\.0\.1)$/.test(location.hostname)
+    ? "http://127.0.0.1:8787"
+    : document.querySelector('meta[name="payment-api-url"]').content;
+  const updateLoginLabel = () => {
+    loginButton.textContent = signedIn ? "로그아웃" : "로그인";
+    signupButton.hidden = signedIn;
+    myInvitesButton.hidden = !signedIn;
+  };
+  let onSignedOut = null;
+  const clearAccount = () => {
+    sessionStorage.removeItem("onletter-user");
+    sessionStorage.removeItem("onletter-admin");
+    signedIn = false;
+    updateLoginLabel();
+    onSignedOut?.();
+  };
+  async function refreshLoginState() {
+    const check = ++revision;
+    try {
+      const response = await fetch(authBase + "/api/auth/me", { credentials: "include", cache: "no-store" });
+      if (check !== revision || signingOut) return;
+      if (response.ok) {
+        const result = await response.json().catch(() => null);
+        if (result?.user?.loginId) {
+          sessionStorage.setItem(result.user.role === "admin" ? "onletter-admin" : "onletter-user", result.user.loginId);
+        }
+        signedIn = true;
+        updateLoginLabel();
+        window.dispatchEvent(new CustomEvent("onletter-auth-change", { detail: { user: result?.user || null } }));
+      } else if (response.status === 401) clearAccount();
+    } catch { /* 연결이 끊기면 마지막 로그인 표시를 유지한다. */ }
+  }
+  updateLoginLabel();
+  const initialAuthCheck = refreshLoginState();
+  window.addEventListener("onletter-auth-change", () => {
+    revision++;
+    signedIn = hasStoredAccount();
+    updateLoginLabel();
+    if (signedIn && activeMainView === "signup") {
+      if (location.hash === "#signup") history.replaceState(null, "", location.pathname + location.search);
+      restoreHomePage();
+    }
+  });
+  window.addEventListener("pageshow", event => {
+    if (!event.persisted) return;
+    signedIn = hasStoredAccount();
+    updateLoginLabel();
+    refreshLoginState();
+  });
+  loginButton.addEventListener("click", async event => {
+    if (!signedIn) return;
+    event.preventDefault();
+    event.stopPropagation();
+    if (signingOut) return;
+    signingOut = true;
+    revision++;
+    try {
+      const response = await fetch(authBase + "/api/auth/logout", { method: "POST", credentials: "include" });
+      if (!response.ok && response.status !== 401) throw new Error();
+      clearAccount();
+      location.reload();
+    } catch {
+      alert("로그아웃하지 못했습니다. 다시 시도해 주세요.");
+    } finally { signingOut = false; }
+  });
+  headerActions.prepend(loginButton, signupButton);
+  const main = document.querySelector("main");
+  let homeMainFragment = null;
+  let activeMainView = null;
+  const mypageSection = document.createElement("section");
+  mypageSection.className = "section mypage-section";
+  mypageSection.setAttribute("aria-labelledby", "mypage-title");
+  const signupSection = document.createElement("section");
+  signupSection.className = "section signup-section";
+  signupSection.setAttribute("aria-labelledby", "signup-title");
+
+  const orderStatusLabel = (statusValue) => ({
+    PAYMENT_PENDING: "결제 대기",
+    PAYMENT_COMPLETE: "결제 완료",
+    SHIPPING: "배송 중",
+    DELIVERED: "배송 완료",
+  }[statusValue] || statusValue || "결제 완료");
+
+  function renderOrderItems(orders) {
+    return orders.length
+      ? orders
+          .map((item) => {
+            const title = item.product || item.orderName || "주문";
+            const date = item.paidAt || (item.created_at ? item.created_at.slice(0, 10) : "");
+            const address = item.shipping_address || item.address || "";
+            const tracking = item.tracking_number || item.tracking || "";
+            const shippingInfo = item.carrier ? ` · ${esc(item.carrier)} ${esc(tracking)}` : "";
+            return `<div class="mypage-item"><div><strong>${esc(title)}</strong><p class="notice">${esc(date)}${date && address ? " · " : ""}${esc(address)}</p><span class="mypage-status">${esc(orderStatusLabel(item.status))}</span>${shippingInfo ? `<span class="notice">${shippingInfo}</span>` : ""}</div></div>`;
+          })
+          .join("")
+      : '<p class="notice">주문 내역이 없습니다.</p>';
+  }
+
+  let memberAddresses = [];
+
+  async function memberApi(path, options = {}) {
+    const response = await fetch(`${authBase}${path}`, {
+      ...options,
+      credentials: "include",
+      cache: "no-store",
+      headers: { "Content-Type": "application/json", ...(options.headers || {}) },
+    });
+    const data = await response.json().catch(() => ({}));
+    if (response.status === 401) {
+      clearAccount();
+      throw new Error(data.error || "로그인이 필요합니다.");
+    }
+    if (!response.ok) throw new Error(data.error || "서버 요청에 실패했습니다.");
+    return data;
+  }
+
+  function renderMemberAddresses() {
+    const addressList = mypageSection.querySelector("#mypage-address-list");
+    if (!addressList) return;
+    addressList.innerHTML = memberAddresses.length
+      ? memberAddresses
+          .map(
+            (item) => `<article class="mypage-address-item${item.isDefault ? " is-default" : ""}">
+              <strong>${esc(item.label)}${item.isDefault ? " · 기본" : ""}</strong>
+              <p>${esc(item.recipientName)} · ${esc(item.phone)}<br>${esc(item.postalCode ? `(${item.postalCode}) ` : "")}${esc(item.address)}${item.addressDetail ? `<br>${esc(item.addressDetail)}` : ""}</p>
+              <div class="mypage-item-actions">
+                <button class="outline" type="button" data-edit-address="${esc(item.id)}">수정</button>
+                <button class="outline" type="button" data-delete-address="${esc(item.id)}">삭제</button>
+              </div>
+            </article>`,
+          )
+          .join("")
+      : '<p class="notice">등록된 배송지가 없습니다.</p>';
+  }
+
+  function openMemberAddressForm(item = null) {
+    const form = mypageSection.querySelector("#mypage-address-form");
+    const status = mypageSection.querySelector("#mypage-address-status");
+    const title = mypageSection.querySelector("#mypage-address-form-title");
+    if (!form) return;
+    form.hidden = false;
+    form.reset();
+    form.elements.id.value = item?.id || "";
+    form.elements.label.value = item?.label || "기본 배송지";
+    form.elements.recipientName.value = item?.recipientName || "";
+    form.elements.phone.value = formatContactPhone(item?.phone || "");
+    form.elements.postalCode.value = item?.postalCode || "";
+    form.elements.address.value = item?.address || "";
+    form.elements.addressDetail.value = item?.addressDetail || "";
+    form.elements.isDefault.checked = Boolean(item?.isDefault);
+    if (title) title.textContent = item ? "배송지 수정" : "배송지 추가";
+    if (status) status.textContent = "";
+    form.elements.recipientName.focus();
+  }
+
+  async function refreshMemberProfile() {
+    const memberId = mypageSection.querySelector("#mypage-member-id");
+    try {
+      const result = await memberApi("/api/member/profile");
+      if (!isMyPageOpen()) return;
+      if (memberId && result?.user?.loginId) memberId.value = result.user.loginId;
+      memberAddresses = Array.isArray(result?.addresses) ? result.addresses : [];
+      renderMemberAddresses();
+    } catch (error) {
+      const status = mypageSection.querySelector("#mypage-profile-status");
+      if (status && isMyPageOpen()) {
+        status.hidden = false;
+        status.textContent = error.message;
+      }
+    }
+  }
+
+  async function renderMyPageContent() {
+    cleanExpiredInvitations();
+    const accountName = sessionStorage.getItem("onletter-user") || sessionStorage.getItem("onletter-admin");
+    if (!accountName) {
+      restoreHomePage();
+      return;
+    }
+    const invitations = JSON.parse(localStorage.getItem(invitationStorageKey) || "[]").filter(
+      (item) => !item.owner || item.owner === accountName,
+    );
+    const localOrders = JSON.parse(localStorage.getItem("onletter-payments") || "[]").filter(
+      (item) => !item.owner || item.owner === accountName,
+    );
+    memberAddresses = [];
+    mypageSection.innerHTML = `
+      <div class="mypage-head">
+        <div>
+          <div class="eyebrow">MY PAGE</div>
+          <h1 id="mypage-title">${esc(accountName)}님의 마이페이지</h1>
+        </div>
+        <div class="mypage-actions">
+        </div>
+      </div>
+      <div class="mypage-grid">
+        <article class="mypage-card">
+          <h2>내 초대장</h2>
+          <div class="mypage-list">
+            ${
+              invitations.length
+                ? invitations
+                    .map(
+                      (d) =>
+                        `<div class="mypage-item"><div><strong>${esc(d.names)}</strong><p class="notice">${esc(d.title)} · ${esc(d.date.replace("T", " "))}</p></div><div class="mypage-item-actions"><button class="outline" type="button" data-saved-id="${esc(d.id)}">링크</button><button class="outline" type="button" data-saved-id="${esc(d.id)}" data-edit>수정</button></div></div>`,
+                    )
+                    .join("")
+                : '<p class="notice">아직 만든 초대장이 없어요. 마음에 드는 테마를 골라 시작해보세요.</p>'
+            }
+          </div>
+        </article>
+        <article class="mypage-card">
+          <h2>주문·배송 현황</h2>
+          <div id="mypage-orders" class="mypage-list">${renderOrderItems(localOrders)}</div>
+        </article>
+        <article class="mypage-card">
+          <h2>회원정보</h2>
+          <div class="mypage-form">
+            <label>아이디<input id="mypage-member-id" type="text" value="${esc(accountName)}" disabled /></label>
+            <p id="mypage-profile-status" class="notice" role="status" hidden></p>
+          </div>
+          <form id="mypage-password-form" class="mypage-form">
+            <h3>비밀번호 변경</h3>
+            <label>현재 비밀번호<input name="currentPassword" type="password" required autocomplete="current-password" /></label>
+            <label>새 비밀번호<input name="newPassword" type="password" maxlength="16" required autocomplete="new-password" /><small class="mypage-help">영문, 숫자, 특수문자를 조합해 8~16자로 입력해 주세요.</small></label>
+            <label>새 비밀번호 확인<input name="newPasswordConfirmation" type="password" required autocomplete="new-password" /></label>
+            <button class="primary" type="submit">비밀번호 변경</button>
+            <p id="mypage-password-status" class="notice" role="status"></p>
+          </form>
+        </article>
+        <article class="mypage-card">
+          <div class="mypage-card-head">
+            <div>
+              <h2>배송지 관리</h2>
+              <p class="notice">주문 제작 시 기본 배송지를 자동으로 불러옵니다.</p>
+            </div>
+            <button class="primary" id="mypage-new-address" type="button">배송지 추가</button>
+          </div>
+          <div id="mypage-address-list" class="mypage-list"><p class="notice">등록된 배송지가 없습니다.</p></div>
+          <form id="mypage-address-form" class="mypage-form mypage-address-form" hidden>
+            <h3 id="mypage-address-form-title">배송지 추가</h3>
+            <input type="hidden" name="id" />
+            <label>배송지 이름<input name="label" value="기본 배송지" maxlength="40" required /></label>
+            <label>받는 분<input name="recipientName" maxlength="40" required /></label>
+            <label>연락처<input type="tel" inputmode="numeric" data-contact-number name="phone" required /><small style="display:block">숫자만 입력하면 하이픈(-)이 자동으로 표시됩니다.</small></label>
+            <label>우편번호<input name="postalCode" inputmode="numeric" maxlength="20" /></label>
+            <div class="preview-address-field">
+              <label class="field">주소<input name="address" maxlength="180" required /></label>
+              <button class="outline" id="mypage-address-search" type="button">주소 검색</button>
+            </div>
+            <label>상세 주소<input name="addressDetail" maxlength="120" /></label>
+            <label class="mypage-check"><input name="isDefault" type="checkbox" /> 기본 배송지로 설정</label>
+            <div class="mypage-form-actions">
+              <button class="outline" id="mypage-cancel-address" type="button">취소</button>
+              <button class="primary" type="submit">저장</button>
+            </div>
+            <p id="mypage-address-status" class="notice" role="status"></p>
+          </form>
+        </article>
+      </div>`;
+    const ordersPromise = fetch(authBase + "/api/orders", { credentials: "include", cache: "no-store" })
+      .then(async (response) => {
+        if (!response.ok || !isMyPageOpen()) return;
+        const payload = await response.json().catch(() => null);
+        const serverOrders = Array.isArray(payload?.orders) ? payload.orders : [];
+        if (!serverOrders.length) return;
+        const seen = new Set(serverOrders.map((order) => order.id).filter(Boolean));
+        const merged = [...serverOrders, ...localOrders.filter((order) => !seen.has(order.id))];
+        const ordersMount = mypageSection.querySelector("#mypage-orders");
+        if (ordersMount) ordersMount.innerHTML = renderOrderItems(merged);
+      })
+      .catch(() => { /* 서버 주문 조회 실패 시 로컬 주문 내역을 유지한다. */ });
+    await Promise.all([ordersPromise, refreshMemberProfile()]);
+  }
+
+  const isMyPageOpen = () => activeMainView === "mypage";
+  let cleanupSignupView = null;
+
+  function showMainView(viewName, section, hash, updateHash = true) {
+    if (!main) return;
+    if (activeMainView && activeMainView !== viewName) cleanupSignupView?.();
+    if (!homeMainFragment) {
+      homeMainFragment = document.createDocumentFragment();
+      while (main.firstChild) homeMainFragment.append(main.firstChild);
+    }
+    main.replaceChildren(section);
+    activeMainView = viewName;
+    if (updateHash && location.hash !== hash) {
+      history.pushState({ view: viewName }, "", hash);
+    }
+    window.scrollTo(0, 0);
+  }
+
+  function restoreHomePage(scrollTargetSelector = null) {
+    cleanupSignupView?.();
+    if (activeMainView && homeMainFragment && main) {
+      main.replaceChildren(homeMainFragment);
+      activeMainView = null;
+      window.ScrollTrigger?.refresh();
+    }
+    if (scrollTargetSelector) {
+      document.querySelector(scrollTargetSelector)?.scrollIntoView({ behavior: "smooth" });
+    }
+  }
+
+  function openMyPage(updateHash = true) {
+    if (previewMount || !main) {
+      location.assign("./index.html#mypage");
+      return;
+    }
+    if (!hasStoredAccount()) {
+      loginButton.click();
+      return;
+    }
+    showMainView("mypage", mypageSection, "#mypage", updateHash);
+    renderMyPageContent();
+  }
+
+  const signupIdPattern = /^[A-Za-z0-9_-]{6,15}$/;
+  const signupEmailPattern = /^[a-z0-9_+%-]+(?:\.[a-z0-9_+%-]+)*@(?:[a-z0-9-]+\.)+[a-z]{2,}$/i;
+  const signupPasswordPattern = /^(?=.*[A-Za-z])(?=.*\d)(?=.*[^A-Za-z\d\s])\S{8,16}$/;
+  const signupPhonePattern = /^01[016789]\d{8}$/;
+
+  function hasSequentialOrRepeatedChars(password) {
+    if (/(.)\1\1/.test(password)) return true;
+    for (let i = 0; i <= password.length - 3; i++) {
+      const slice = password.slice(i, i + 3);
+      if (!/^\d{3}$/.test(slice) && !/^[A-Za-z]{3}$/.test(slice)) continue;
+      const lower = slice.toLowerCase();
+      const d1 = lower.charCodeAt(1) - lower.charCodeAt(0);
+      const d2 = lower.charCodeAt(2) - lower.charCodeAt(1);
+      if ((d1 === 1 && d2 === 1) || (d1 === -1 && d2 === -1)) return true;
+    }
+    return false;
+  }
+
+  function containsPersonalInfo(password, email = "", phone = "") {
+    const lower = String(password || "").toLowerCase();
+    const normalizedEmail = String(email || "").trim().toLowerCase();
+    const localPart = normalizedEmail.split("@")[0] || "";
+    if (normalizedEmail && lower.includes(normalizedEmail)) return true;
+    if (localPart.length >= 3 && lower.includes(localPart)) return true;
+    const digits = String(phone || "").replace(/\D/g, "");
+    if (digits.length >= 4) {
+      if (lower.includes(digits)) return true;
+      const middle = digits.length === 11 ? digits.slice(3, 7) : "";
+      const last = digits.length >= 8 ? digits.slice(-4) : "";
+      if ((middle && lower.includes(middle)) || (last && lower.includes(last))) return true;
+    }
+    return false;
+  }
+
+  function validatePasswordSecurity(password, { email = "", phone = "", checkStrict = true } = {}) {
+    if (!password) return { state: "error", message: "비밀번호를 입력해 주세요." };
+    if (!signupPasswordPattern.test(password)) {
+      return { state: "error", message: "영문, 숫자, 특수문자를 조합해 8~16자로 입력해 주세요." };
+    }
+    if (checkStrict) {
+      if (hasSequentialOrRepeatedChars(password)) {
+        return { state: "error", message: "보안상 연속되거나 동일한 문자는 3자 이상 쓸 수 없어요." };
+      }
+      if (containsPersonalInfo(password, email, phone)) {
+        return { state: "error", message: "이메일이나 휴대폰 번호가 포함된 비밀번호는 사용할 수 없어요." };
+      }
+    }
+    return { state: "success", message: "안전한 비밀번호예요." };
+  }
+
+  function renderSignupContent() {
+    cleanupSignupView?.();
+    let phoneChallenge = "";
+    let phoneProof = "";
+    let phoneVerifiedNumber = "";
+    let phoneTimerId = null;
+    let phoneExpiresAt = 0;
+    let phoneExpired = false;
+    let emailCheckedValue = "";
+    let emailAvailable = false;
+    let emailTimer = null;
+    let emailRevision = 0;
+    let idRevision = 0;
+    let referralRevision = 0;
+    let confirmBlurred = false;
+    let passwordBlurred = false;
+
+    signupSection.innerHTML = `
+      <div class="mypage-head">
+        <div>
+          <div class="eyebrow">ONLETTER ACCOUNT</div>
+          <h1 id="signup-title">회원가입</h1>
+        </div>
+      </div>
+      <div class="mypage-grid">
+        <article class="mypage-card">
+          <form id="signup-main-form" class="mypage-form" novalidate>
+            <label>아이디
+              <input name="id" data-login-id maxlength="15" autocapitalize="none" spellcheck="false" autocomplete="username" placeholder="영문, 숫자, -, _ 조합 6~15자" />
+              <small id="signup-id-message" class="mypage-help" role="status">영문 대소문자, 숫자, 하이픈(-), 밑줄(_)만 사용하여 6~15자로 입력해 주세요.</small>
+            </label>
+            <label>이메일
+              <input name="email" type="email" maxlength="254" autocapitalize="none" spellcheck="false" autocomplete="email" placeholder="name@email.com" />
+              <small id="signup-email-message" class="mypage-help" role="status"></small>
+            </label>
+            <label>비밀번호
+              <input name="password" type="password" maxlength="16" autocomplete="new-password" placeholder="영문, 숫자, 특수문자 조합 8~16자" />
+              <small id="signup-password-message" class="mypage-help" role="status">영문, 숫자, 특수문자를 조합해 8~16자로 입력해 주세요.</small>
+            </label>
+            <label>비밀번호 확인
+              <input name="passwordConfirmation" type="password" maxlength="16" autocomplete="new-password" placeholder="비밀번호를 한 번 더 입력해 주세요" />
+              <small id="signup-password-confirm-message" class="mypage-help" role="status"></small>
+            </label>
+            <fieldset class="signup-email-fieldset">
+              <legend>휴대폰 번호</legend>
+              <div class="signup-field-row">
+                <input name="phone" type="tel" inputmode="numeric" data-contact-number maxlength="13" autocomplete="tel-national" placeholder="010-1234-5678" />
+                <button id="signup-phone-send" type="button" class="outline">인증번호 받기</button>
+              </div>
+              <div class="signup-field-row" id="signup-phone-code-row" hidden>
+                <input id="signup-phone-code" aria-label="휴대폰 인증번호" placeholder="인증번호 6자리" inputmode="numeric" maxlength="6" autocomplete="one-time-code" />
+                <span id="signup-phone-timer" class="signup-timer" aria-live="off">03:00</span>
+                <button id="signup-phone-confirm" class="outline" type="button">인증 확인</button>
+              </div>
+              <small id="signup-phone-message" class="mypage-help" role="status"></small>
+            </fieldset>
+            <label>추천인 코드 (선택)
+              <input name="referralCode" maxlength="32" autocapitalize="characters" spellcheck="false" placeholder="추천인 코드가 있다면 입력해 주세요" />
+              <small id="signup-referral-message" class="mypage-help" role="status"></small>
+            </label>
+            <button class="primary" type="submit">회원가입</button>
+            <p id="signup-status" class="mypage-help" role="status"></p>
+          </form>
+        </article>
+      </div>`;
+
+    const form = signupSection.querySelector("#signup-main-form");
+    const idInput = form.elements.id;
+    const emailInput = form.elements.email;
+    const passwordInput = form.elements.password;
+    const passwordConfirmInput = form.elements.passwordConfirmation;
+    const phoneInput = form.elements.phone;
+    const referralInput = form.elements.referralCode;
+    const idMessage = signupSection.querySelector("#signup-id-message");
+    const emailMessage = signupSection.querySelector("#signup-email-message");
+    const passwordMessage = signupSection.querySelector("#signup-password-message");
+    const passwordConfirmMessage = signupSection.querySelector("#signup-password-confirm-message");
+    const phoneSendButton = signupSection.querySelector("#signup-phone-send");
+    const phoneCodeRow = signupSection.querySelector("#signup-phone-code-row");
+    const phoneCodeInput = signupSection.querySelector("#signup-phone-code");
+    const phoneTimerLabel = signupSection.querySelector("#signup-phone-timer");
+    const phoneConfirmButton = signupSection.querySelector("#signup-phone-confirm");
+    const phoneMessage = signupSection.querySelector("#signup-phone-message");
+    const referralMessage = signupSection.querySelector("#signup-referral-message");
+    const status = signupSection.querySelector("#signup-status");
+    const submitButton = form.querySelector('[type="submit"]');
+
+    const setFieldState = (input, messageEl, state, text) => {
+      if (input) {
+        input.classList.toggle("is-error", state === "error");
+        input.classList.toggle("is-success", state === "success");
+      }
+      if (messageEl) {
+        messageEl.classList.toggle("is-error", state === "error");
+        messageEl.classList.toggle("is-success", state === "success");
+        messageEl.textContent = text;
+      }
+    };
+
+    const stopPhoneTimer = () => {
+      if (phoneTimerId !== null) {
+        window.clearInterval(phoneTimerId);
+        phoneTimerId = null;
+      }
+    };
+    cleanupSignupView = () => {
+      stopPhoneTimer();
+      window.clearTimeout(emailTimer);
+    };
+
+    const formatTimer = (ms) => {
+      const totalSeconds = Math.max(0, Math.ceil(ms / 1000));
+      const minutes = String(Math.floor(totalSeconds / 60)).padStart(2, "0");
+      const seconds = String(totalSeconds % 60).padStart(2, "0");
+      return `${minutes}:${seconds}`;
+    };
+
+    const startPhoneTimer = (seconds) => {
+      stopPhoneTimer();
+      phoneExpired = false;
+      phoneExpiresAt = Date.now() + seconds * 1000;
+      phoneTimerLabel.textContent = formatTimer(phoneExpiresAt - Date.now());
+      phoneTimerId = window.setInterval(() => {
+        const remaining = phoneExpiresAt - Date.now();
+        phoneTimerLabel.textContent = formatTimer(remaining);
+        if (remaining <= 0) {
+          stopPhoneTimer();
+          phoneExpired = true;
+          phoneProof = "";
+          setFieldState(phoneCodeInput, phoneMessage, "error", "인증 유효시간이 지났어요. 인증번호를 다시 받아 주세요.");
+        }
+      }, 250);
+    };
+
+    const checkLoginId = async (isSubmit = false) => {
+      const value = idInput.value.trim();
+      if (!value) {
+        if (isSubmit) setFieldState(idInput, idMessage, "error", "아이디를 입력해 주세요.");
+        else setFieldState(idInput, idMessage, "neutral", "영문 대소문자, 숫자, 하이픈(-), 밑줄(_)만 사용하여 6~15자로 입력해 주세요.");
+        return false;
+      }
+      if (!signupIdPattern.test(value)) {
+        setFieldState(idInput, idMessage, "error", "영문 대소문자, 숫자, 하이픈(-), 밑줄(_)만 사용하여 6~15자로 입력해 주세요.");
+        return false;
+      }
+      const version = ++idRevision;
+      try {
+        const response = await fetch(`${authBase}/api/auth/id/check?loginId=${encodeURIComponent(value)}`, { cache: "no-store" });
+        const result = await response.json().catch(() => ({}));
+        if (version !== idRevision) return false;
+        if (!response.ok || !result.available) {
+          setFieldState(idInput, idMessage, "error", result.error || "이미 사용 중인 아이디예요.");
+          return false;
+        }
+        setFieldState(idInput, idMessage, "success", result.message || "사용 가능한 아이디예요.");
+        return true;
+      } catch {
+        setFieldState(idInput, idMessage, "neutral", "영문 대소문자, 숫자, 하이픈(-), 밑줄(_)만 사용하여 6~15자로 입력해 주세요.");
+        return true;
+      }
+    };
+
+    const checkEmail = async ({ isSubmit = false, fromChange = false } = {}) => {
+      const value = emailInput.value.trim();
+      if (!value) {
+        emailCheckedValue = "";
+        emailAvailable = false;
+        if (isSubmit) setFieldState(emailInput, emailMessage, "error", "이메일 주소를 입력해 주세요.");
+        else setFieldState(emailInput, emailMessage, "neutral", "");
+        return false;
+      }
+      if (!signupEmailPattern.test(value)) {
+        emailCheckedValue = "";
+        emailAvailable = false;
+        if (!fromChange || isSubmit) {
+          setFieldState(emailInput, emailMessage, "error", "올바른 이메일 형식이 아니에요. (예: name@email.com)");
+        }
+        return false;
+      }
+      const version = ++emailRevision;
+      try {
+        const response = await fetch(`${authBase}/api/auth/email/check?email=${encodeURIComponent(value)}`, { cache: "no-store" });
+        const result = await response.json().catch(() => ({}));
+        if (version !== emailRevision) return false;
+        emailCheckedValue = value;
+        if (!response.ok || !result.available) {
+          emailAvailable = false;
+          setFieldState(emailInput, emailMessage, "error", result.error || "이미 가입된 이메일이에요. 로그인을 진행해 주세요.");
+          return false;
+        }
+        emailAvailable = true;
+        setFieldState(emailInput, emailMessage, "success", "사용 가능한 이메일이에요.");
+        return true;
+      } catch {
+        emailAvailable = false;
+        setFieldState(emailInput, emailMessage, "error", "이메일 확인 서버에 연결하지 못했어요.");
+        return false;
+      }
+    };
+
+    const evaluatePassword = ({ isSubmit = false, isBlur = false } = {}) => {
+      const value = passwordInput.value;
+      const email = emailInput.value.trim();
+      const phone = phoneInput.value.replace(/\D/g, "");
+      if (!value) {
+        if (isSubmit) setFieldState(passwordInput, passwordMessage, "error", "비밀번호를 입력해 주세요.");
+        else setFieldState(passwordInput, passwordMessage, "neutral", "영문, 숫자, 특수문자를 조합해 8~16자로 입력해 주세요.");
+        return false;
+      }
+      if (!signupPasswordPattern.test(value)) {
+        setFieldState(passwordInput, passwordMessage, "error", "영문, 숫자, 특수문자를 조합해 8~16자로 입력해 주세요.");
+        return false;
+      }
+      const strictResult = validatePasswordSecurity(value, { email, phone, checkStrict: true });
+      if (strictResult.state === "error") {
+        if (isBlur || isSubmit || passwordBlurred) {
+          setFieldState(passwordInput, passwordMessage, "error", strictResult.message);
+        } else {
+          setFieldState(passwordInput, passwordMessage, "neutral", "영문, 숫자, 특수문자를 조합해 8~16자로 입력해 주세요.");
+        }
+        return false;
+      }
+      setFieldState(passwordInput, passwordMessage, "success", "안전한 비밀번호예요.");
+      return true;
+    };
+
+    const evaluatePasswordConfirm = ({ isSubmit = false, isBlur = false } = {}) => {
+      const value = passwordConfirmInput.value;
+      const password = passwordInput.value;
+      if (!value) {
+        if (isSubmit) setFieldState(passwordConfirmInput, passwordConfirmMessage, "error", "비밀번호를 한 번 더 입력해 주세요.");
+        else if (confirmBlurred) setFieldState(passwordConfirmInput, passwordConfirmMessage, "error", "비밀번호를 한 번 더 입력해 주세요.");
+        else setFieldState(passwordConfirmInput, passwordConfirmMessage, "neutral", "");
+        return false;
+      }
+      if (value !== password) {
+        if (isBlur || isSubmit || confirmBlurred) {
+          setFieldState(passwordConfirmInput, passwordConfirmMessage, "error", "입력하신 비밀번호와 일치하지 않아요.");
+        } else {
+          setFieldState(passwordConfirmInput, passwordConfirmMessage, "neutral", "");
+        }
+        return false;
+      }
+      setFieldState(passwordConfirmInput, passwordConfirmMessage, "success", "비밀번호가 일치해요.");
+      return true;
+    };
+
+    const validatePhoneFormat = (isSubmit = false) => {
+      const digits = phoneInput.value.replace(/\D/g, "");
+      if (!digits) {
+        if (isSubmit) setFieldState(phoneInput, phoneMessage, "error", "본인 명의의 휴대폰 번호를 입력해 주세요.");
+        else setFieldState(phoneInput, phoneMessage, "neutral", "");
+        return false;
+      }
+      if (!signupPhonePattern.test(digits)) {
+        setFieldState(phoneInput, phoneMessage, "error", "올바른 휴대폰 번호 11자리를 입력해 주세요.");
+        return false;
+      }
+      return true;
+    };
+
+    const checkReferral = async () => {
+      const code = referralInput.value.trim();
+      if (!code) {
+        setFieldState(referralInput, referralMessage, "neutral", "");
+        return true;
+      }
+      const version = ++referralRevision;
+      try {
+        const response = await fetch(`${authBase}/api/auth/referral/check?code=${encodeURIComponent(code)}`, { cache: "no-store" });
+        const result = await response.json().catch(() => ({}));
+        if (version !== referralRevision) return false;
+        if (!response.ok || !result.valid) {
+          setFieldState(referralInput, referralMessage, "error", result.error || "유효하지 않은 추천인 코드예요. 코드를 다시 확인해 주세요.");
+          return false;
+        }
+        setFieldState(referralInput, referralMessage, "success", result.message || "추천인 코드가 적용되었어요. (가입 완료 시 혜택 지급)");
+        return true;
+      } catch {
+        setFieldState(referralInput, referralMessage, "error", "추천인 코드를 확인하지 못했어요.");
+        return false;
+      }
+    };
+
+    idInput.addEventListener("login-id-blocked", (event) => {
+      setFieldState(
+        idInput,
+        idMessage,
+        "error",
+        event.detail?.hangul
+          ? "아이디에는 한글을 입력할 수 없어요. 영문, 숫자, 하이픈(-), 밑줄(_)만 사용해 주세요."
+          : "영문 대소문자, 숫자, 하이픈(-), 밑줄(_)만 입력할 수 있어요.",
+      );
+    });
+    idInput.onblur = () => {
+      if (idInput.dataset.loginIdResetting === "true") return;
+      if (idInput.dataset.loginIdBlocked === "true" && !idInput.value.trim()) return;
+      checkLoginId(false);
+    };
+    idInput.oninput = (event) => {
+      if (idInput.dataset.loginIdResetting === "true") return;
+      if (idInput.dataset.loginIdBlocked === "true") {
+        const isValidChange =
+          event.inputType?.startsWith("deleteContent") ||
+          (typeof event.data === "string" && event.data.length > 0 && /^[A-Za-z0-9_-]+$/.test(event.data));
+        if (!isValidChange) return;
+        delete idInput.dataset.loginIdBlocked;
+      }
+      if (!idInput.value.trim()) setFieldState(idInput, idMessage, "neutral", "영문 대소문자, 숫자, 하이픈(-), 밑줄(_)만 사용하여 6~15자로 입력해 주세요.");
+      else if (!signupIdPattern.test(idInput.value.trim())) {
+        setFieldState(idInput, idMessage, "error", "영문 대소문자, 숫자, 하이픈(-), 밑줄(_)만 사용하여 6~15자로 입력해 주세요.");
+      } else {
+        setFieldState(idInput, idMessage, "neutral", "영문 대소문자, 숫자, 하이픈(-), 밑줄(_)만 사용하여 6~15자로 입력해 주세요.");
+      }
+    };
+
+    emailInput.onblur = () => {
+      window.clearTimeout(emailTimer);
+      checkEmail({ isSubmit: false });
+      if (passwordInput.value) evaluatePassword({ isBlur: passwordBlurred });
+    };
+    emailInput.oninput = () => {
+      const hadCheck = Boolean(emailCheckedValue || emailMessage.textContent);
+      emailCheckedValue = "";
+      emailAvailable = false;
+      if (!hadCheck) return;
+      window.clearTimeout(emailTimer);
+      emailTimer = window.setTimeout(() => checkEmail({ fromChange: true }), 250);
+    };
+
+    passwordInput.oninput = () => {
+      evaluatePassword({ isBlur: false });
+      if (passwordConfirmInput.value || confirmBlurred) evaluatePasswordConfirm({ isBlur: false });
+    };
+    passwordInput.onblur = () => {
+      passwordBlurred = true;
+      if (passwordInput.value) evaluatePassword({ isBlur: true });
+    };
+
+    passwordConfirmInput.oninput = () => evaluatePasswordConfirm({ isBlur: false });
+    passwordConfirmInput.onblur = () => {
+      confirmBlurred = true;
+      if (passwordConfirmInput.value) evaluatePasswordConfirm({ isBlur: true });
+    };
+
+    phoneInput.oninput = () => {
+      const digits = phoneInput.value.replace(/\D/g, "");
+      if (phoneProof && digits !== phoneVerifiedNumber) {
+        phoneProof = "";
+        phoneVerifiedNumber = "";
+        phoneChallenge = "";
+        stopPhoneTimer();
+        phoneCodeRow.hidden = true;
+        setFieldState(phoneInput, phoneMessage, "neutral", "");
+      } else if (!phoneProof && phoneChallenge && digits !== phoneVerifiedNumber) {
+        stopPhoneTimer();
+        phoneChallenge = "";
+        phoneCodeRow.hidden = true;
+      } else if (!phoneProof && signupPhonePattern.test(digits) && phoneMessage.classList.contains("is-error")) {
+        setFieldState(phoneInput, phoneMessage, "neutral", "");
+      }
+      if (passwordInput.value && passwordBlurred) evaluatePassword({ isBlur: true });
+    };
+    phoneInput.onblur = () => {
+      if (!phoneProof && phoneInput.value.replace(/\D/g, "")) validatePhoneFormat(false);
+      if (passwordInput.value && passwordBlurred) evaluatePassword({ isBlur: true });
+    };
+
+    referralInput.onblur = () => checkReferral();
+    referralInput.oninput = () => {
+      if (!referralInput.value.trim()) setFieldState(referralInput, referralMessage, "neutral", "");
+    };
+
+    phoneSendButton.onclick = async () => {
+      const digits = phoneInput.value.replace(/\D/g, "");
+      if (!digits) {
+        setFieldState(phoneInput, phoneMessage, "error", "본인 명의의 휴대폰 번호를 입력해 주세요.");
+        phoneInput.focus();
+        return;
+      }
+      if (!signupPhonePattern.test(digits)) {
+        setFieldState(phoneInput, phoneMessage, "error", "올바른 휴대폰 번호 11자리를 입력해 주세요.");
+        phoneInput.focus();
+        return;
+      }
+      phoneSendButton.disabled = true;
+      try {
+        const response = await fetch(authBase + "/api/auth/phone/send", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ phone: digits }),
+        });
+        const result = await response.json().catch(() => ({}));
+        if (!response.ok) {
+          setFieldState(phoneInput, phoneMessage, "error", result.error || "인증번호 요청에 실패했어요.");
+          return;
+        }
+        phoneChallenge = result.challenge;
+        phoneProof = "";
+        phoneVerifiedNumber = digits;
+        phoneCodeInput.value = "";
+        phoneCodeRow.hidden = false;
+        phoneSendButton.textContent = "재전송";
+        startPhoneTimer(Number(result.expiresInSeconds || 180));
+        const hint = result.simulationCode ? ` (테스트 인증번호: ${result.simulationCode})` : "";
+        setFieldState(phoneInput, phoneMessage, "neutral", `인증번호 6자리를 입력해 주세요.${hint}`);
+        phoneCodeInput.focus();
+      } catch {
+        setFieldState(phoneInput, phoneMessage, "error", "인증 서버에 연결하지 못했어요.");
+      } finally {
+        phoneSendButton.disabled = false;
+      }
+    };
+
+    phoneConfirmButton.onclick = async () => {
+      const digits = phoneInput.value.replace(/\D/g, "");
+      if (phoneExpired || !phoneChallenge) {
+        setFieldState(phoneCodeInput, phoneMessage, "error", "인증 유효시간이 지났어요. 인증번호를 다시 받아 주세요.");
+        return;
+      }
+      const code = phoneCodeInput.value.trim();
+      if (!/^\d{6}$/.test(code)) {
+        setFieldState(phoneCodeInput, phoneMessage, "error", "인증번호가 일치하지 않아요. 문자를 다시 확인해 주세요.");
+        phoneCodeInput.focus();
+        return;
+      }
+      phoneConfirmButton.disabled = true;
+      try {
+        const response = await fetch(authBase + "/api/auth/phone/verify", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ phone: digits, challenge: phoneChallenge, code }),
+        });
+        const result = await response.json().catch(() => ({}));
+        if (!response.ok) {
+          setFieldState(phoneCodeInput, phoneMessage, "error", result.error || "인증번호가 일치하지 않아요. 문자를 다시 확인해 주세요.");
+          return;
+        }
+        stopPhoneTimer();
+        phoneProof = result.proof;
+        phoneVerifiedNumber = digits;
+        phoneCodeRow.hidden = true;
+        setFieldState(phoneInput, phoneMessage, "success", "휴대폰 인증이 완료되었어요.");
+        setFieldState(phoneCodeInput, null, "neutral", "");
+      } catch {
+        setFieldState(phoneCodeInput, phoneMessage, "error", "인증 확인에 실패했어요. 다시 시도해 주세요.");
+      } finally {
+        phoneConfirmButton.disabled = false;
+      }
+    };
+
+    form.onsubmit = async (event) => {
+      event.preventDefault();
+      setFieldState(null, status, "neutral", "");
+      const [idOk, emailOk, referralOk] = await Promise.all([
+        checkLoginId(true),
+        checkEmail({ isSubmit: true }),
+        checkReferral(),
+      ]);
+      const passwordOk = evaluatePassword({ isSubmit: true, isBlur: true });
+      const confirmOk = evaluatePasswordConfirm({ isSubmit: true, isBlur: true });
+      const phoneFormatOk = validatePhoneFormat(true);
+      const digits = phoneInput.value.replace(/\D/g, "");
+      const phoneOk = phoneFormatOk && Boolean(phoneProof) && phoneVerifiedNumber === digits;
+      if (phoneFormatOk && !phoneOk) {
+        setFieldState(
+          phoneCodeInput,
+          phoneMessage,
+          "error",
+          phoneExpired ? "인증 유효시간이 지났어요. 인증번호를 다시 받아 주세요." : "휴대폰 인증을 완료해 주세요.",
+        );
+      }
+      if (!idOk) { idInput.focus(); return; }
+      if (!emailOk) { emailInput.focus(); return; }
+      if (!passwordOk) { passwordInput.focus(); return; }
+      if (!confirmOk) { passwordConfirmInput.focus(); return; }
+      if (!phoneOk) { (phoneFormatOk && !phoneCodeRow.hidden ? phoneCodeInput : phoneInput).focus(); return; }
+      if (!referralOk) { referralInput.focus(); return; }
+
+      setFieldState(null, status, "neutral", "처리 중입니다.");
+      submitButton.disabled = true;
+      try {
+        const result = await memberApi("/api/auth/signup", {
+          method: "POST",
+          body: JSON.stringify({
+            loginId: idInput.value.trim(),
+            email: emailInput.value.trim(),
+            phone: digits,
+            phoneProof,
+            password: passwordInput.value,
+            passwordConfirmation: passwordConfirmInput.value,
+            referralCode: referralInput.value.trim(),
+          }),
+        });
+        cleanupSignupView?.();
+        sessionStorage.removeItem("onletter-admin");
+        sessionStorage.setItem("onletter-user", result.user.loginId);
+        signedIn = true;
+        updateLoginLabel();
+        window.dispatchEvent(new CustomEvent("onletter-auth-change", { detail: { user: result.user } }));
+        if (location.hash === "#signup") history.replaceState(null, "", location.pathname + location.search);
+        restoreHomePage();
+        toast("회원가입이 완료되었습니다.");
+      } catch (error) {
+        setFieldState(null, status, "error", error.message);
+      } finally {
+        submitButton.disabled = false;
+      }
+    };
+  }
+
+  function openSignupPage(updateHash = true) {
+    if (previewMount || !main) {
+      location.assign("./index.html#signup");
+      return;
+    }
+    if (hasStoredAccount()) {
+      openMyPage(updateHash);
+      return;
+    }
+    showMainView("signup", signupSection, "#signup", updateHash);
+    renderSignupContent();
+  }
+
+  refreshMyPageView = () => {
+    if (isMyPageOpen()) renderMyPageContent();
+  };
+  onSignedOut = () => {
+    if (!isMyPageOpen()) return;
+    if (location.hash === "#mypage") history.replaceState(null, "", location.pathname + location.search);
+    restoreHomePage();
+  };
+  mypageSection.addEventListener("click", async (event) => {
+    const savedButton = event.target.closest("[data-saved-id]");
+    if (savedButton) {
+      openSaved(savedButton.dataset.savedId, savedButton.hasAttribute("data-edit"));
+      return;
+    }
+    if (event.target.closest("#mypage-new-address")) {
+      openMemberAddressForm();
+      return;
+    }
+    if (event.target.closest("#mypage-cancel-address")) {
+      const form = mypageSection.querySelector("#mypage-address-form");
+      if (form) form.hidden = true;
+      return;
+    }
+    if (event.target.closest("#mypage-address-search")) {
+      const form = mypageSection.querySelector("#mypage-address-form");
+      if (!form) return;
+      openRoadAddressSearch(form.elements.address.value, (result) => {
+        const address = result.roadAddress || result.jibunAddress || result.address;
+        if (!address) return;
+        form.elements.address.value = address;
+        const postalCode = result.addressElements?.find((el) => el.types?.includes("POSTAL_CODE"))?.longName;
+        if (postalCode && form.elements.postalCode) form.elements.postalCode.value = postalCode;
+        modal.close();
+        form.elements.addressDetail?.focus();
+      });
+      return;
+    }
+    const editAddress = event.target.closest("[data-edit-address]");
+    if (editAddress) {
+      openMemberAddressForm(memberAddresses.find((item) => item.id === editAddress.dataset.editAddress));
+      return;
+    }
+    const deleteAddress = event.target.closest("[data-delete-address]");
+    if (deleteAddress && confirm("이 배송지를 삭제할까요?")) {
+      const status = mypageSection.querySelector("#mypage-address-status");
+      try {
+        await memberApi(`/api/member/addresses/${deleteAddress.dataset.deleteAddress}`, { method: "DELETE" });
+        await refreshMemberProfile();
+      } catch (error) {
+        if (status) status.textContent = error.message;
+      }
+    }
+  });
+  mypageSection.addEventListener("submit", async (event) => {
+    const form = event.target;
+    if (form.id === "mypage-password-form") {
+      event.preventDefault();
+      const data = Object.fromEntries(new FormData(form));
+      const status = mypageSection.querySelector("#mypage-password-status");
+      const passwordCheck = validatePasswordSecurity(data.newPassword || "", { checkStrict: true });
+      if (passwordCheck.state === "error") {
+        if (status) {
+          status.className = "mypage-help is-error";
+          status.textContent = passwordCheck.message;
+        }
+        return;
+      }
+      if (data.newPassword !== data.newPasswordConfirmation) {
+        if (status) {
+          status.className = "mypage-help is-error";
+          status.textContent = "입력하신 비밀번호와 일치하지 않아요.";
+        }
+        return;
+      }
+      if (status) {
+        status.className = "notice";
+        status.textContent = "변경 중입니다.";
+      }
+      try {
+        await memberApi("/api/member/password", { method: "PATCH", body: JSON.stringify(data) });
+        form.reset();
+        if (status) {
+          status.className = "mypage-help is-success";
+          status.textContent = "비밀번호를 변경했습니다.";
+        }
+      } catch (error) {
+        if (status) {
+          status.className = "mypage-help is-error";
+          status.textContent = error.message;
+        }
+      }
+      return;
+    }
+    if (form.id === "mypage-address-form") {
+      event.preventDefault();
+      const status = mypageSection.querySelector("#mypage-address-status");
+      if (status) status.textContent = "저장 중입니다.";
+      const data = Object.fromEntries(new FormData(form));
+      data.isDefault = form.elements.isDefault.checked;
+      try {
+        await memberApi(data.id ? `/api/member/addresses/${data.id}` : "/api/member/addresses", {
+          method: data.id ? "PATCH" : "POST",
+          body: JSON.stringify(data),
+        });
+        form.hidden = true;
+        await refreshMemberProfile();
+      } catch (error) {
+        if (status) status.textContent = error.message;
+      }
+    }
+  });
+  header.addEventListener("click", (event) => {
+    if (!activeMainView) return;
+    const link = event.target.closest("a.logo, nav a");
+    if (!link) return;
+    const href = link.getAttribute("href") || "";
+    if (href === "#") {
+      event.preventDefault();
+      if (["#mypage", "#signup"].includes(location.hash)) {
+        history.replaceState(null, "", location.pathname + location.search);
+      }
+      restoreHomePage();
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    } else if (href.startsWith("#")) {
+      restoreHomePage(href);
+    }
+  });
+  myInvitesButton.onclick = () => openMyPage();
+  signupButton.addEventListener("click", (event) => {
+    if (previewMount || !main) return;
+    event.preventDefault();
+    openSignupPage();
+  });
+  const menuToggle = header.querySelector(".menu-toggle");
+  const headerMenu = header.querySelector(".header-menu");
+  if (menuToggle && headerMenu) {
+    menuToggle.addEventListener("click", () => {
+      const isOpen = menuToggle.getAttribute("aria-expanded") === "true";
+      menuToggle.setAttribute("aria-expanded", String(!isOpen));
+      menuToggle.setAttribute("aria-label", isOpen ? "메뉴 열기" : "메뉴 닫기");
+      headerMenu.classList.toggle("is-open", !isOpen);
+    });
+    headerMenu.addEventListener("click", (event) => {
+      if (event.target.closest("a")) {
+        menuToggle.setAttribute("aria-expanded", "false");
+        menuToggle.setAttribute("aria-label", "메뉴 열기");
+        headerMenu.classList.remove("is-open");
+      }
+    });
+  }
+  modal.addEventListener("click", (event) => {
+    if (event.target === modal) modal.close();
+  });
   try {
     const [response, catalogRows] = await Promise.all([
       fetch(url),
@@ -1395,80 +2443,6 @@ async function initializeThemes() {
     return;
   }
 
-  cleanExpiredInvitations();
-  document.getElementById("close-modal").onclick = () => modal.close();
-  const myInvitesButton = document.getElementById("my-invites");
-  const header = myInvitesButton.closest("header");
-  const headerActions = header.querySelector(".header-actions") || document.createElement("div");
-  headerActions.className = "header-actions";
-  if (!headerActions.parentElement) myInvitesButton.before(headerActions);
-  headerActions.append(myInvitesButton);
-  const loginButton = document.createElement("a");
-  loginButton.className = "outline account-login";
-  loginButton.href = "./account/";
-  let signedIn = Boolean(sessionStorage.getItem("onletter-user") || sessionStorage.getItem("onletter-admin"));
-  let signingOut = false;
-  let revision = 0;
-  const authBase = /^(localhost|127\.0\.0\.1)$/.test(location.hostname)
-    ? "http://127.0.0.1:8787"
-    : document.querySelector('meta[name="payment-api-url"]').content;
-  const updateLoginLabel = () => { loginButton.textContent = signedIn ? "로그아웃" : "로그인"; };
-  const clearAccount = () => {
-    sessionStorage.removeItem("onletter-user");
-    sessionStorage.removeItem("onletter-admin");
-    signedIn = false;
-    updateLoginLabel();
-  };
-  async function refreshLoginState() {
-    const check = ++revision;
-    try {
-      const response = await fetch(authBase + "/api/auth/me", { credentials: "include", cache: "no-store" });
-      if (check !== revision || signingOut) return;
-      if (response.ok) { signedIn = true; updateLoginLabel(); }
-      else if (response.status === 401) clearAccount();
-    } catch { /* 연결이 끊기면 마지막 로그인 표시를 유지한다. */ }
-  }
-  updateLoginLabel();
-  refreshLoginState();
-  window.addEventListener("pageshow", event => { if (event.persisted) refreshLoginState(); });
-  loginButton.addEventListener("click", async event => {
-    if (!signedIn) return;
-    event.preventDefault();
-    event.stopPropagation();
-    if (signingOut) return;
-    signingOut = true;
-    revision++;
-    try {
-      const response = await fetch(authBase + "/api/auth/logout", { method: "POST", credentials: "include" });
-      if (!response.ok && response.status !== 401) throw new Error();
-      clearAccount();
-      location.reload();
-    } catch {
-      alert("로그아웃하지 못했습니다. 다시 시도해 주세요.");
-    } finally { signingOut = false; }
-  });
-  headerActions.prepend(loginButton);
-  myInvitesButton.onclick = myInvites;
-  const menuToggle = header.querySelector(".menu-toggle");
-  const headerMenu = header.querySelector(".header-menu");
-  if (menuToggle && headerMenu) {
-    menuToggle.addEventListener("click", () => {
-      const isOpen = menuToggle.getAttribute("aria-expanded") === "true";
-      menuToggle.setAttribute("aria-expanded", String(!isOpen));
-      menuToggle.setAttribute("aria-label", isOpen ? "메뉴 열기" : "메뉴 닫기");
-      headerMenu.classList.toggle("is-open", !isOpen);
-    });
-    headerMenu.addEventListener("click", (event) => {
-      if (event.target.closest("a")) {
-        menuToggle.setAttribute("aria-expanded", "false");
-        menuToggle.setAttribute("aria-label", "메뉴 열기");
-        headerMenu.classList.remove("is-open");
-      }
-    });
-  }
-  modal.addEventListener("click", (event) => {
-    if (event.target === modal) modal.close();
-  });
   if (previewMount) {
     const themeId = new URLSearchParams(location.search).get("theme");
     if (!/^\d+$/.test(themeId) || !themes.has(Number(themeId))) {
@@ -1496,6 +2470,7 @@ async function initializeThemes() {
     history.replaceState(null, "", "#postcards");
     postcards.scrollIntoView({ behavior: "smooth" });
   };
+  const openThemePreview = (id) => location.assign(`./preview.html?theme=${id}`);
   cards.addEventListener("click", (event) => {
     const heart = event.target.closest("[data-favorite-theme]");
     if (heart) {
@@ -1503,23 +2478,45 @@ async function initializeThemes() {
       return;
     }
     const trigger = event.target.closest("[data-preview-theme]");
-    if (trigger) location.assign(`./preview?theme=${trigger.dataset.previewTheme}`);
+    if (trigger) openThemePreview(trigger.dataset.previewTheme);
   });
   cards.addEventListener("keydown", (event) => {
     if (event.key === "Enter" && event.target.matches(".thumb")) {
-      location.assign(`./preview?theme=${event.target.dataset.previewTheme}`);
+      openThemePreview(event.target.dataset.previewTheme);
     }
   });
-  document.getElementById("mbody").addEventListener("click", (event) => {
-    const button = event.target.closest("[data-saved-id]");
-    if (button) openSaved(button.dataset.savedId, button.hasAttribute("data-edit"));
-  });
-
   render();
   initializeStickyTabs();
   guest();
+  const syncMainViewHash = () => {
+    if (location.hash === "#mypage") {
+      if (hasStoredAccount()) openMyPage(false);
+      else {
+        history.replaceState(null, "", location.pathname + location.search);
+        loginButton.click();
+      }
+    } else if (location.hash === "#signup") {
+      if (hasStoredAccount()) {
+        history.replaceState(null, "", location.pathname + location.search);
+        restoreHomePage();
+      } else {
+        openSignupPage(false);
+      }
+    } else if (activeMainView) {
+      const target = /^#[A-Za-z0-9_-]+$/.test(location.hash) ? location.hash : null;
+      restoreHomePage(target);
+    }
+  };
+  if (location.hash === "#mypage") {
+    if (hasStoredAccount()) openMyPage(false);
+    else initialAuthCheck.then(syncMainViewHash);
+  } else if (location.hash === "#signup") {
+    if (hasStoredAccount()) initialAuthCheck.then(syncMainViewHash);
+    else openSignupPage(false);
+  }
   window.addEventListener("hashchange", () => {
     guest();
+    syncMainViewHash();
   });
 }
 

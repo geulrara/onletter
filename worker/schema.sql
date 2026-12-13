@@ -100,3 +100,46 @@ CREATE TABLE IF NOT EXISTS theme_designs (
 );
 
 CREATE TABLE IF NOT EXISTS theme_discounts (theme_id TEXT PRIMARY KEY REFERENCES themes(id), sale_price INTEGER NOT NULL CHECK (sale_price >= 0));
+
+CREATE TABLE IF NOT EXISTS postcard_illustration_quotas (
+  user_id TEXT PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+  used_count INTEGER NOT NULL DEFAULT 0,
+  updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+
+CREATE UNIQUE INDEX IF NOT EXISTS member_emails_email ON member_emails(email);
+
+CREATE TABLE IF NOT EXISTS member_phones (
+  user_id TEXT PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+  phone TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS phone_verification_codes (
+  phone TEXT PRIMARY KEY,
+  challenge TEXT NOT NULL,
+  code_hash TEXT NOT NULL,
+  expires_at INTEGER NOT NULL,
+  request_count INTEGER NOT NULL DEFAULT 1,
+  window_start INTEGER NOT NULL,
+  attempts INTEGER NOT NULL DEFAULT 0,
+  proof TEXT,
+  verified_at INTEGER
+);
+
+CREATE TABLE IF NOT EXISTS referral_codes (
+  code TEXT PRIMARY KEY,
+  expires_at TEXT,
+  active INTEGER NOT NULL DEFAULT 1,
+  created_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+
+CREATE TABLE IF NOT EXISTS member_referrals (
+  user_id TEXT PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+  referral_code TEXT NOT NULL REFERENCES referral_codes(code),
+  created_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+
+INSERT OR IGNORE INTO referral_codes (code, expires_at, active) VALUES
+('ONLETTER2026', '2099-12-31T23:59:59Z', 1),
+('WELCOME10', '2099-12-31T23:59:59Z', 1),
+('EXPIRED2025', '2025-12-31T23:59:59Z', 1);

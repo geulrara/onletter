@@ -4,28 +4,162 @@ import { generateIllustration } from "./postcard-illustration.js";
 import { sendAccountEmail, emailVerification, normalizedEmail } from "./email-verification.js";
 
 const idPattern = /^[A-Za-z0-9_-]{6,15}$/;
-const passwordPattern = /^(?=.*[A-Za-z])(?=.*\d)(?=.*[^A-Za-z\d\s]).{6,}$/;
+const passwordPattern = /^(?=.*[A-Za-z])(?=.*\d)(?=.*[^A-Za-z\d\s])\S{8,16}$/;
+const phonePattern = /^01[016789]\d{8}$/;
 const json = (data, status = 200, headers = {}) => Response.json(data, { status, headers });
+
+function normalizePhone(value) {
+  return String(value ?? "").replace(/\D/g, "");
+}
+
+function hasSequentialOrRepeatedChars(password) {
+  if (/(.)\1\1/.test(password)) return true;
+  for (let i = 0; i <= password.length - 3; i++) {
+    const slice = password.slice(i, i + 3);
+    const isDigits = /^\d{3}$/.test(slice);
+    const isLetters = /^[A-Za-z]{3}$/.test(slice);
+    if (!isDigits && !isLetters) continue;
+    const normalized = slice.toLowerCase();
+    const d1 = normalized.charCodeAt(1) - normalized.charCodeAt(0);
+    const d2 = normalized.charCodeAt(2) - normalized.charCodeAt(1);
+    if ((d1 === 1 && d2 === 1) || (d1 === -1 && d2 === -1)) return true;
+  }
+  return false;
+}
+
+function containsPersonalInfo(password, email = "", phone = "") {
+  const lower = String(password || "").toLowerCase();
+  const normalizedEmailValue = String(email || "").trim().toLowerCase();
+  const localPart = normalizedEmailValue.split("@")[0] || "";
+  if (normalizedEmailValue && lower.includes(normalizedEmailValue)) return true;
+  if (localPart.length >= 3 && lower.includes(localPart)) return true;
+  const digits = normalizePhone(phone);
+  if (digits.length >= 4) {
+    if (lower.includes(digits)) return true;
+    const middle = digits.length === 11 ? digits.slice(3, 7) : "";
+    const last = digits.length >= 8 ? digits.slice(-4) : "";
+    if ((middle && lower.includes(middle)) || (last && lower.includes(last))) return true;
+  }
+  return false;
+}
+
+function passwordValidationError(password, { email = "", phone = "" } = {}) {
+  if (typeof password !== "string" || !password) return "비밀번호를 입력해 주세요.";
+  if (!passwordPattern.test(password)) return "영문, 숫자, 특수문자를 조합해 8~16자로 입력해 주세요.";
+  if (hasSequentialOrRepeatedChars(password)) return "보안상 연속되거나 동일한 문자는 3자 이상 쓸 수 없어요.";
+  if (containsPersonalInfo(password, email, phone)) return "이메일이나 휴대폰 번호가 포함된 비밀번호는 사용할 수 없어요.";
+  return null;
+}
+
+const dbSetupCache = new WeakMap();
+
+function runDbInitOnce(env, key, initFn) {
+  let cache = dbSetupCache.get(env.DB);
+  if (!cache) {
+    cache = new Map();
+    dbSetupCache.set(env.DB, cache);
+  }
+  if (!cache.has(key)) {
+    const promise = Promise.resolve()
+      .then(initFn)
+      .catch((error) => {
+        cache.delete(key);
+        throw error;
+      });
+    cache.set(key, promise);
+  }
+  return cache.get(key);
+}
+
+function ensureAuthExtraTables(env) {
+  return runDbInitOnce(env, "authExtra", () =>
+    env.DB.batch([
+      env.DB.prepare(`CREATE TABLE IF NOT EXISTS member_phones (
+        user_id TEXT PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+        phone TEXT NOT NULL
+      )`),
+      env.DB.prepare(`CREATE TABLE IF NOT EXISTS phone_verification_codes (
+        phone TEXT PRIMARY KEY,
+        challenge TEXT NOT NULL,
+        code_hash TEXT NOT NULL,
+        expires_at INTEGER NOT NULL,
+        request_count INTEGER NOT NULL DEFAULT 1,
+        window_start INTEGER NOT NULL,
+        attempts INTEGER NOT NULL DEFAULT 0,
+        proof TEXT,
+        verified_at INTEGER
+      )`),
+      env.DB.prepare(`CREATE TABLE IF NOT EXISTS referral_codes (
+        code TEXT PRIMARY KEY,
+        expires_at TEXT,
+        active INTEGER NOT NULL DEFAULT 1,
+        created_at TEXT NOT NULL DEFAULT (datetime('now'))
+      )`),
+      env.DB.prepare(`CREATE TABLE IF NOT EXISTS member_referrals (
+        user_id TEXT PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+        referral_code TEXT NOT NULL REFERENCES referral_codes(code),
+        created_at TEXT NOT NULL DEFAULT (datetime('now'))
+      )`),
+      env.DB.prepare(`INSERT OR IGNORE INTO referral_codes (code, expires_at, active) VALUES
+        ('ONLETTER2026', '2099-12-31T23:59:59Z', 1),
+        ('WELCOME10', '2099-12-31T23:59:59Z', 1),
+        ('EXPIRED2025', '2025-12-31T23:59:59Z', 1)`),
+    ]),
+  );
+}
+
+async function checkReferralCode(env, rawCode) {
+  const normalized = String(rawCode ?? "").trim().toUpperCase();
+  if (!normalized) return { valid: true, code: "" };
+  await ensureAuthExtraTables(env);
+  const row = await env.DB.prepare("SELECT code, expires_at, active FROM referral_codes WHERE upper(code) = ?").bind(normalized).first();
+  if (!row) return { valid: false, status: 404, error: "유효하지 않은 추천인 코드예요. 코드를 다시 확인해 주세요." };
+  if (!row.active || (row.expires_at && Date.parse(row.expires_at) <= Date.now())) {
+    return { valid: false, status: 400, error: "사용 기간이 만료된 추천인 코드예요." };
+  }
+  return { valid: true, code: row.code, message: "추천인 코드가 적용되었어요. (가입 완료 시 혜택 지급)" };
+}
 
 function requireDb(env) {
   if (!env.DB) throw new Error("D1 binding DB is not configured.");
 }
 
-async function ensureMemberTables(env) {
-  await env.DB.prepare(`CREATE TABLE IF NOT EXISTS member_addresses (
-    id TEXT PRIMARY KEY,
-    user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
-    label TEXT NOT NULL DEFAULT '기본 배송지',
-    recipient_name TEXT NOT NULL,
-    phone TEXT NOT NULL,
-    postal_code TEXT NOT NULL DEFAULT '',
-    address TEXT NOT NULL,
-    address_detail TEXT NOT NULL DEFAULT '',
-    is_default INTEGER NOT NULL DEFAULT 0,
-    created_at TEXT NOT NULL DEFAULT (datetime('now')),
-    updated_at TEXT NOT NULL DEFAULT (datetime('now'))
-  )`).run();
-  await env.DB.prepare("CREATE INDEX IF NOT EXISTS member_addresses_user_id ON member_addresses(user_id)").run();
+const MAX_ILLUSTRATION_CHANGES = 3;
+
+function ensureIllustrationQuotaTable(env) {
+  return runDbInitOnce(env, "illustrationQuota", () =>
+    env.DB.prepare(`CREATE TABLE IF NOT EXISTS postcard_illustration_quotas (
+      user_id TEXT PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+      used_count INTEGER NOT NULL DEFAULT 0,
+      updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+    )`).run(),
+  );
+}
+
+async function readIllustrationQuota(env, userId) {
+  await ensureIllustrationQuotaTable(env);
+  const row = await env.DB.prepare("SELECT used_count FROM postcard_illustration_quotas WHERE user_id = ?").bind(userId).first();
+  const used = Math.max(0, Number(row?.used_count || 0));
+  return { limit: MAX_ILLUSTRATION_CHANGES, used, remaining: Math.max(0, MAX_ILLUSTRATION_CHANGES - used) };
+}
+
+function ensureMemberTables(env) {
+  return runDbInitOnce(env, "memberTables", async () => {
+    await env.DB.prepare(`CREATE TABLE IF NOT EXISTS member_addresses (
+      id TEXT PRIMARY KEY,
+      user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      label TEXT NOT NULL DEFAULT '기본 배송지',
+      recipient_name TEXT NOT NULL,
+      phone TEXT NOT NULL,
+      postal_code TEXT NOT NULL DEFAULT '',
+      address TEXT NOT NULL,
+      address_detail TEXT NOT NULL DEFAULT '',
+      is_default INTEGER NOT NULL DEFAULT 0,
+      created_at TEXT NOT NULL DEFAULT (datetime('now')),
+      updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+    )`).run();
+    await env.DB.prepare("CREATE INDEX IF NOT EXISTS member_addresses_user_id ON member_addresses(user_id)").run();
+  });
 }
 
 function publicAddress(address) {
@@ -42,8 +176,8 @@ function publicAddress(address) {
   };
 }
 
-function validPassword(value) {
-  return typeof value === "string" && passwordPattern.test(value);
+function validPassword(value, context) {
+  return passwordValidationError(value, context) === null;
 }
 
 function validAddress(body) {
@@ -69,9 +203,27 @@ export async function apiRequest(request, env, path) {
   requireDb(env);
   const body = await request.json().catch(() => ({}));
   const user = await currentUser(request, env);
+  if (path === "/postcard/illustration/quota" && request.method === "GET") {
+    if (!user) return json({ error: "로그인 후 이용할 수 있습니다.", authenticated: false, limit: MAX_ILLUSTRATION_CHANGES, used: 0, remaining: 0 }, 401);
+    return json({ authenticated: true, ...(await readIllustrationQuota(env, user.id)) });
+  }
   if (path === "/postcard/illustration" && request.method === "POST") {
-    if (!user) return json({ error: "AI 엽서를 만들려면 로그인해 주세요." }, 401);
-    return generateIllustration(body, env);
+    if (!user) return json({ error: "로그인 후 이미지를 생성할 수 있습니다." }, 401);
+    const quota = await readIllustrationQuota(env, user.id);
+    if (quota.remaining <= 0) {
+      return json({
+        error: `한 계정당 사진 변경은 최대 ${MAX_ILLUSTRATION_CHANGES}회까지 가능합니다. 엽서 제작 결제 후 다시 ${MAX_ILLUSTRATION_CHANGES}회 변경할 수 있습니다.`,
+        ...quota,
+      }, 429);
+    }
+    const generation = await generateIllustration(body, env);
+    if (!generation.ok) return generation;
+    const generated = await generation.json();
+    await env.DB.prepare(
+      "INSERT INTO postcard_illustration_quotas (user_id, used_count, updated_at) VALUES (?, 1, datetime('now')) ON CONFLICT(user_id) DO UPDATE SET used_count = used_count + 1, updated_at = datetime('now')",
+    ).bind(user.id).run();
+    const updated = await readIllustrationQuota(env, user.id);
+    return json({ ...generated, ...updated });
   }
   if (path === "/catalog" && request.method === "GET") {
     const result = await env.DB.prepare("SELECT themes.*,background,ink,sale_price FROM themes LEFT JOIN theme_designs ON theme_designs.theme_id=id LEFT JOIN theme_discounts ON theme_discounts.theme_id=id WHERE active = 1 OR kind = 'invitation' ORDER BY CAST(id AS INTEGER)").all();
@@ -128,6 +280,93 @@ export async function apiRequest(request, env, path) {
     await env.DB.prepare("UPDATE orders SET carrier = ?, tracking_number = ?, status = ?, updated_at = datetime('now') WHERE id = ?").bind(body.carrier || "", body.trackingNumber || "", body.status || "SHIPPING", shippingMatch[1]).run();
     return json({ ok: true });
   }
+  if (path === "/auth/id/check" && request.method === "GET") {
+    const loginId = new URL(request.url).searchParams.get("loginId") || "";
+    if (!idPattern.test(loginId)) {
+      return json({ available: false, error: "영문 대소문자, 숫자, 하이픈(-), 밑줄(_)만 사용하여 6~15자로 입력해 주세요." }, 400);
+    }
+    if (loginId === (env.ADMIN_LOGIN_ID || "geulrara")) {
+      return json({ available: false, error: "이미 사용 중인 아이디예요." }, 409);
+    }
+    const existing = await env.DB.prepare("SELECT 1 FROM users WHERE login_id = ?").bind(loginId).first();
+    if (existing) return json({ available: false, error: "이미 사용 중인 아이디예요." }, 409);
+    return json({ available: true, message: "사용 가능한 아이디예요." });
+  }
+  if (path === "/auth/email/check" && request.method === "GET") {
+    const rawEmail = new URL(request.url).searchParams.get("email") || "";
+    const email = normalizedEmail(rawEmail);
+    if (!email) {
+      return json({ available: false, error: "올바른 이메일 형식이 아니에요. (예: name@email.com)" }, 400);
+    }
+    const existing = await env.DB.prepare("SELECT 1 FROM member_emails WHERE lower(email) = ?").bind(email).first();
+    if (existing) {
+      return json({ available: false, error: "이미 가입된 이메일이에요. 로그인을 진행해 주세요." }, 409);
+    }
+    return json({ available: true, message: "사용 가능한 이메일이에요." });
+  }
+  if (path === "/auth/referral/check" && request.method === "GET") {
+    const code = new URL(request.url).searchParams.get("code") || "";
+    const result = await checkReferralCode(env, code);
+    return result.valid
+      ? json({ valid: true, code: result.code, message: result.message || "" })
+      : json({ valid: false, error: result.error }, result.status);
+  }
+  if (path === "/auth/phone/send" && request.method === "POST") {
+    await ensureAuthExtraTables(env);
+    const phone = normalizePhone(body?.phone);
+    if (!phonePattern.test(phone)) {
+      return json({ error: "올바른 휴대폰 번호 11자리를 입력해 주세요." }, 400);
+    }
+    const now = Date.now();
+    const existing = await env.DB.prepare("SELECT request_count, window_start FROM phone_verification_codes WHERE phone = ?").bind(phone).first();
+    const withinWindow = existing && now - Number(existing.window_start || 0) < 600000;
+    if (withinWindow && Number(existing.request_count || 0) >= 5) {
+      return json({ error: "인증 요청 한도를 초과했어요. 10분 뒤에 다시 시도해 주세요." }, 429);
+    }
+    const requestCount = withinWindow ? Number(existing.request_count || 0) + 1 : 1;
+    const windowStart = withinWindow ? Number(existing.window_start) : now;
+    const challenge = crypto.randomUUID();
+    const code = String(crypto.getRandomValues(new Uint32Array(1))[0] % 1000000).padStart(6, "0");
+    const expiresAt = now + 180000;
+    await env.DB.prepare(
+      `INSERT INTO phone_verification_codes (phone, challenge, code_hash, expires_at, request_count, window_start, attempts, proof, verified_at)
+       VALUES (?, ?, ?, ?, ?, ?, 0, NULL, NULL)
+       ON CONFLICT(phone) DO UPDATE SET
+         challenge = excluded.challenge,
+         code_hash = excluded.code_hash,
+         expires_at = excluded.expires_at,
+         request_count = excluded.request_count,
+         window_start = excluded.window_start,
+         attempts = 0,
+         proof = NULL,
+         verified_at = NULL`,
+    ).bind(phone, challenge, await digest(challenge + code), expiresAt, requestCount, windowStart).run();
+    return json({
+      challenge,
+      expiresInSeconds: 180,
+      ...(env.SMS_API_KEY ? {} : { simulationCode: code }),
+    });
+  }
+  if (path === "/auth/phone/verify" && request.method === "POST") {
+    await ensureAuthExtraTables(env);
+    const phone = normalizePhone(body?.phone);
+    const challenge = String(body?.challenge || "");
+    const code = String(body?.code || "").trim();
+    if (!phonePattern.test(phone)) {
+      return json({ error: "올바른 휴대폰 번호 11자리를 입력해 주세요." }, 400);
+    }
+    const row = await env.DB.prepare("SELECT * FROM phone_verification_codes WHERE phone = ? AND challenge = ?").bind(phone, challenge).first();
+    if (!row || Number(row.expires_at) <= Date.now()) {
+      return json({ error: "인증 유효시간이 지났어요. 인증번호를 다시 받아 주세요." }, 400);
+    }
+    if (!/^\d{6}$/.test(code) || (await digest(challenge + code)) !== row.code_hash) {
+      await env.DB.prepare("UPDATE phone_verification_codes SET attempts = attempts + 1 WHERE phone = ?").bind(phone).run();
+      return json({ error: "인증번호가 일치하지 않아요. 문자를 다시 확인해 주세요." }, 400);
+    }
+    const proof = crypto.randomUUID();
+    await env.DB.prepare("UPDATE phone_verification_codes SET proof = ?, verified_at = ? WHERE phone = ?").bind(await digest(proof), Date.now(), phone).run();
+    return json({ proof, message: "휴대폰 인증이 완료되었어요." });
+  }
   if (request.method === "POST" && (path === "/auth/signup" || path === "/auth/login")) {
     if (typeof body?.loginId !== "string" || !idPattern.test(body.loginId)) {
       return json({ error: "아이디는 영문 대소문자, 숫자, 하이픈(-), 밑줄(_)만 사용하여 6~15자로 입력해 주세요." }, 400);
@@ -137,26 +376,54 @@ export async function apiRequest(request, env, path) {
     return emailVerification(env, body, path.endsWith("/send"));
   }
   if (path === "/auth/signup" && request.method === "POST") {
-    if (body.loginId === (env.ADMIN_LOGIN_ID || "geulrara")) return json({error:"이미 사용 중인 아이디입니다."},409);
-    const email = normalizedEmail(body.email);
-    if (!email || typeof body.proof !== "string" || body.proof.length !== 36) return json({error:"이메일 인증을 완료해 주세요."},400);
-    const proofHash = await digest(body.proof);
+    await ensureAuthExtraTables(env);
+    if (body.loginId === (env.ADMIN_LOGIN_ID || "geulrara")) return json({error:"이미 사용 중인 아이디예요."},409);
+    const existingLogin = await env.DB.prepare("SELECT 1 FROM users WHERE login_id = ?").bind(body.loginId).first();
+    if (existingLogin) return json({ error: "이미 사용 중인 아이디예요." }, 409);
+    const rawEmail = String(body.email || "").trim();
+    if (!rawEmail) return json({ error: "이메일 주소를 입력해 주세요." }, 400);
+    const email = normalizedEmail(rawEmail);
+    if (!email) return json({ error: "올바른 이메일 형식이 아니에요. (예: name@email.com)" }, 400);
+    const existingEmail = await env.DB.prepare("SELECT 1 FROM member_emails WHERE lower(email) = ?").bind(email).first();
+    if (existingEmail) return json({ error: "이미 가입된 이메일이에요. 로그인을 진행해 주세요." }, 409);
 
-    if (!validPassword(body.password)) return json({ error: "비밀번호는 영문, 숫자, 특수기호를 포함해 6자리 이상이어야 합니다." }, 400);
-    if (body.password !== body.passwordConfirmation) return json({ error: "비밀번호와 비밀번호 확인이 일치하지 않습니다." }, 400);
+    const phone = normalizePhone(body.phone);
+    if (!phone) return json({ error: "본인 명의의 휴대폰 번호를 입력해 주세요." }, 400);
+    if (!phonePattern.test(phone)) return json({ error: "올바른 휴대폰 번호 11자리를 입력해 주세요." }, 400);
+    const phoneProof = typeof body.phoneProof === "string" ? body.phoneProof : "";
+    if (phoneProof.length !== 36) return json({ error: "휴대폰 인증을 완료해 주세요." }, 400);
+    const phoneRow = await env.DB.prepare("SELECT proof, verified_at FROM phone_verification_codes WHERE phone = ?").bind(phone).first();
+    if (!phoneRow || phoneRow.proof !== (await digest(phoneProof)) || Date.now() - Number(phoneRow.verified_at || 0) > 600000) {
+      return json({ error: "인증 유효시간이 지났어요. 인증번호를 다시 받아 주세요." }, 400);
+    }
+
+    const passwordError = passwordValidationError(body.password, { email, phone });
+    if (passwordError) return json({ error: passwordError }, 400);
+    if (!body.passwordConfirmation) return json({ error: "비밀번호를 한 번 더 입력해 주세요." }, 400);
+    if (body.password !== body.passwordConfirmation) return json({ error: "입력하신 비밀번호와 일치하지 않아요." }, 400);
+
+    const referral = await checkReferralCode(env, body.referralCode);
+    if (!referral.valid) return json({ error: referral.error }, referral.status);
+
     const { hash, salt } = await hashPassword(body.password);
     const id = crypto.randomUUID();
-    try {
-      const [insert] = await env.DB.batch([
-        env.DB.prepare("INSERT INTO users(id,login_id,password_hash,password_salt) SELECT ?,?,?,? FROM signup_codes WHERE email=? AND proof=? AND sent>?").bind(id,body.loginId,hash,salt,email,proofHash,Date.now()-600000),
-        env.DB.prepare("INSERT INTO member_emails(user_id,email) SELECT id,? FROM users WHERE id=?").bind(email,id),
-        env.DB.prepare("DELETE FROM signup_codes WHERE email=? AND proof=? AND EXISTS(SELECT 1 FROM users WHERE id=?)").bind(email,proofHash,id)
-      ]);
-      if (!(insert.meta?.changes ?? insert.changes)) return json({error:"이메일 인증이 만료되었습니다. 다시 인증해 주세요."},400);
-    } catch {
-      return json({ error: "이미 사용 중인 아이디입니다." }, 409);
+    const statements = [
+      env.DB.prepare("INSERT INTO users (id, login_id, password_hash, password_salt) VALUES (?, ?, ?, ?)").bind(id, body.loginId, hash, salt),
+      env.DB.prepare("INSERT INTO member_emails (user_id, email) VALUES (?, ?)").bind(id, email),
+      env.DB.prepare("INSERT INTO member_phones (user_id, phone) VALUES (?, ?)").bind(id, phone),
+      env.DB.prepare("DELETE FROM phone_verification_codes WHERE phone = ?").bind(phone),
+    ];
+    if (referral.code) {
+      statements.push(env.DB.prepare("INSERT INTO member_referrals (user_id, referral_code) VALUES (?, ?)").bind(id, referral.code));
     }
-    const welcomeMailAccepted = await sendAccountEmail(env, email, "온레터 가입이 완료되었습니다", env.welcomeHtml, "온레터 가입이 완료되었습니다.").then(() => true, () => false);
+    try {
+      await env.DB.batch(statements);
+    } catch {
+      return json({ error: "이미 사용 중인 아이디예요." }, 409);
+    }
+    const welcomeMailAccepted = env.RESEND_API_KEY && env.EMAIL_FROM
+      ? await sendAccountEmail(env, email, "온레터 가입이 완료되었습니다", env.welcomeHtml, "온레터 가입이 완료되었습니다.").then(() => true, () => false)
+      : false;
     const session = await createSession(id, env);
     return json({ welcomeMailAccepted, user: { id, loginId: body.loginId, role: "user" } }, 201, { "Set-Cookie": sessionCookie(session.token) });
   }
@@ -168,8 +435,15 @@ export async function apiRequest(request, env, path) {
 
   if (path === "/member/password" && request.method === "PATCH") {
     if (!user) return json({ error: "로그인이 필요합니다." }, 401);
-    if (!validPassword(body.newPassword)) return json({ error: "새 비밀번호는 영문, 숫자, 특수기호를 포함해 6자리 이상이어야 합니다." }, 400);
-    if (body.newPassword !== body.newPasswordConfirmation) return json({ error: "새 비밀번호와 비밀번호 확인이 일치하지 않습니다." }, 400);
+    await ensureAuthExtraTables(env);
+    const memberEmail = await env.DB.prepare("SELECT email FROM member_emails WHERE user_id = ?").bind(user.id).first();
+    const memberPhone = await env.DB.prepare("SELECT phone FROM member_phones WHERE user_id = ?").bind(user.id).first();
+    const passwordError = passwordValidationError(body.newPassword, {
+      email: memberEmail?.email || "",
+      phone: memberPhone?.phone || "",
+    });
+    if (passwordError) return json({ error: passwordError }, 400);
+    if (body.newPassword !== body.newPasswordConfirmation) return json({ error: "입력하신 비밀번호와 일치하지 않아요." }, 400);
     const stored = await env.DB.prepare("SELECT password_hash, password_salt FROM users WHERE id = ?").bind(user.id).first();
     const { hash } = await hashPassword(body.currentPassword || "", stored.password_salt);
     if (hash !== stored.password_hash) return json({ error: "현재 비밀번호가 올바르지 않습니다." }, 400);

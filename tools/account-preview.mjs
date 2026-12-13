@@ -53,7 +53,12 @@ http.createServer(async (req, res) => {
     const request = new Request(url, { method: req.method, headers: req.headers,
       body: ["GET", "HEAD"].includes(req.method) ? undefined : req, duplex: "half" });
     const response = await apiRequest(request, env, url.pathname.slice(4));
-    res.writeHead(response.status, Object.fromEntries(response.headers)).end(await response.text());
+    const headers = Object.fromEntries(response.headers);
+    // This server is HTTP-only and bound to loopback. The UI uses the same host.
+    if (headers["set-cookie"]) {
+      headers["set-cookie"] = headers["set-cookie"].replace("; Secure; SameSite=None; Partitioned", "; SameSite=Lax");
+    }
+    res.writeHead(response.status, headers).end(await response.text());
   } catch {
     res.writeHead(500).end();
   }
