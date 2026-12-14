@@ -14,7 +14,9 @@
 .postcard-slot span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .postcard-slot button { flex: none; padding: 5px 10px; }
 .postcard-studio { display: grid; grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.1fr); align-items: start; gap: 20px clamp(20px, 4vw, 52px); }
-.postcard-studio > h3 { grid-column: 1 / -1; margin: 0; font-family: "Noto Serif KR", serif; font-weight: 500; font-size: 26px; letter-spacing: -1px; }
+.postcard-studio > h3, #postcard-order-price { margin: 0; font-family: "Noto Serif KR", serif; font-weight: 500; font-size: 26px; letter-spacing: -1px; }
+.postcard-studio > h3 { grid-column: 1 / -1; }
+#postcard-order-price { font-size: 18px; }
 .postcard-form { display: grid; gap: 12px; align-content: start; min-width: 0; }
 .postcard-form > .postcard-options:first-child { margin-top: 0; }
 .postcard-form .field { min-width: 0; }

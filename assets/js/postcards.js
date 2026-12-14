@@ -1,13 +1,13 @@
 import { loadSdk } from "./payment-sdk.js";
 import { loadCatalog } from "./catalog.js";
-import { calligraphyThemes, designs, makeLineArt, renderBack, renderCalligraphy, renderFront, renderGallery } from "./postcard-art.js?v=calligraphy-inputs-names-font";
+import { calligraphyThemes, designs, makeLineArt, renderBack, renderCalligraphy, renderFront, renderGallery } from "./postcard-art.js?v=calligraphy-phrases-2026";
 
 const form = document.getElementById("postcard-form");
 const shippingFields = document.createElement("div");
 shippingFields.className = "postcard-shipping-fields";
 shippingFields.innerHTML = `<h3>배송 정보</h3><button type="button" class="outline" data-load-member-address>등록 배송지 불러오기</button><label class="field">받는 분 이름<input name="shippingName" required maxlength="30" /></label><label class="field">연락처<input type="tel" inputmode="numeric" data-contact-number name="shippingPhone" required /><small style="display:block">숫자만 입력하면 하이픈(-)이 자동으로 표시됩니다.</small></label><div class="preview-address-field"><label class="field">배송지<input name="shippingAddress" required maxlength="180" placeholder="도로명 주소와 상세 주소를 입력해 주세요" /></label><button class="outline" id="postcard-shipping-address-search" type="button">주소 검색</button></div><p class="notice" data-shipping-address-status>회원 배송지가 없으면 아래에 새 배송지를 입력해 주세요.</p>`;
 const orderPrice = document.getElementById("postcard-order-price");
-orderPrice.before(shippingFields);
+(document.getElementById("postcard-size-help") || orderPrice).before(shippingFields);
 const gallery = document.getElementById("postcard-gallery");
 const front = document.getElementById("postcard-front");
 const back = document.getElementById("postcard-back");
@@ -169,6 +169,26 @@ function selectedStyle() {
   return { ...style, paper: selectedPostcard?.background || "#ffffff", ink: selectedPostcard?.ink || style.ink };
 }
 
+const loadedFontRequests = new Set();
+
+function ensureCalligraphyFontLoaded(theme, text) {
+  if (!theme?.font || !text || !document.fonts?.load) return;
+  const spec = `${theme.phraseSize || 108}px ${theme.font}`;
+  const key = `${spec}:${text}`;
+  if (loadedFontRequests.has(key)) return;
+  loadedFontRequests.add(key);
+  document.fonts
+    .load(spec, text)
+    .then((faces) => {
+      if (faces.length && design === 2 && calligraphyThemes[calligraphyIndex] === theme) {
+        render();
+      }
+    })
+    .catch(() => {
+      loadedFontRequests.delete(key);
+    });
+}
+
 function render() {
   const draft = draftFields();
   const names = [draft.groom || "한아름", draft.bride || "정다운"].join(" · ");
@@ -178,7 +198,10 @@ function render() {
   const style = selectedStyle();
   const calligraphyTheme = design === 2 ? calligraphyThemes[calligraphyIndex] : null;
   const frontArt = lineArt || (design === 0 && legacyDesign === null && exampleArt.naturalWidth ? exampleArt : null);
-  if (design === 2) renderCalligraphy(front, calligraphyTheme, names, frontGreeting);
+  if (design === 2) {
+    ensureCalligraphyFontLoaded(calligraphyTheme, `${names} ${frontGreeting}`);
+    renderCalligraphy(front, calligraphyTheme, names, frontGreeting);
+  }
   else if (design === 3) renderGallery(front, galleryPhotos, frameCount, style);
   else renderFront(front, style, frontArt, names, { containArt: Boolean(illustrationUrl) });
   renderBack(back, style, {
@@ -197,7 +220,7 @@ function renderOrderLabel() {
   label.textContent = "이 엽서로 주문하기";
   if (selectedPostcard) {
     const amount = document.createElement("strong");
-    amount.textContent = won.format(printPrices.get(design).get(Number(form.elements.quantity.value)));
+    amount.textContent = `${printPrices.get(design).get(Number(form.elements.quantity.value)).toLocaleString("ko-KR")}원`;
     label.append(" · ", amount);
   }
   pay.replaceChildren(label);
@@ -205,11 +228,8 @@ function renderOrderLabel() {
 
 function updateOrderPrice() {
   const quantity = Number(form.elements.quantity.value);
-  const amount = printPrices.get(design).get(quantity);
-  orderPrice.replaceChildren();
-  const price = document.createElement("strong");
-  price.textContent = won.format(amount);
-  orderPrice.append(`${formats.get(design).label} 엽서 ${quantity}장 · `, price, " (배송비 포함)");
+  const label = selectedPostcard?.name || formats.get(design).label;
+  orderPrice.textContent = `디자인 한 ${label} 엽서 ${quantity}장을 주문해 주세요.`;
   for (const button of gallery.children) {
     const row = postcardRows.find((item) => item.id === button.value);
     const format = postcardFormats[row.category];
@@ -568,13 +588,14 @@ async function startCheckout() {
   const draft = draftFields();
   const quantity = Number(form.elements.quantity.value);
   const selectedPhotos = galleryPhotos.slice(0, frameCount);
-  const invalidGreeting = ["frontGreeting", "backGreeting"].find((name) => draft[name].length < 10 || draft[name].length > 15);
+  const greetingLimits = { frontGreeting: 25, backGreeting: 15 };
+  const invalidGreeting = ["frontGreeting", "backGreeting"].find((name) => draft[name].length < 10 || draft[name].length > greetingLimits[name]);
   if (requiredFields.some((name) => !draft[name]) || (design === 0 && !photo) || (design === 3 && selectedPhotos.some((item) => !item))) {
     status.textContent = design === 2 ? "예식 정보를 모두 입력해 주세요." : "필요한 사진을 모두 추가하고 예식 정보를 입력해 주세요.";
     return;
   }
   if (invalidGreeting) {
-    status.textContent = "앞면과 뒷면 문구를 각각 10~15자로 입력해 주세요.";
+    status.textContent = invalidGreeting === "frontGreeting" ? "앞면 문구는 10~25자로 입력해 주세요." : "뒷면 문구는 10~15자로 입력해 주세요.";
     form.elements.namedItem(invalidGreeting).focus();
     return;
   }
@@ -770,9 +791,19 @@ exampleArt.addEventListener("load", () => {
 exampleArt.src = new URL("../img/postcard-line-art.png", import.meta.url).href;
 Promise.allSettled([
   document.fonts.ready,
-  ...calligraphyThemes.map(({ font, phrase }) => document.fonts.load(`108px ${font}`, phrase.join(" "))),
+  ...calligraphyThemes.map(({ font, phrase, phraseSize, inputPhrase }) =>
+    document.fonts.load(
+      `${phraseSize || 108}px ${font}`,
+      [...phrase, ...(inputPhrase || []), form.elements.groom?.value, form.elements.bride?.value]
+        .filter(Boolean)
+        .join(" "),
+    ),
+  ),
 ]).then(() => {
   render();
+});
+document.fonts?.addEventListener?.("loadingdone", () => {
+  if (design === 2) render();
 });
 window.addEventListener("onletter-auth-change", () => {
   loadMemberAddress();

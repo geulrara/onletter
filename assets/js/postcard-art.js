@@ -65,32 +65,32 @@ function lines(ctx, text, maxWidth) {
 export const calligraphyThemes = [
   {
     name: "다정한 날",
-    phrase: ["다정한 마음으로", "서로의 곁에"],
-    inputPhrase: ["다정한 마음으로 함께해요", "서로의 곁에 오래 머물러요"],
+    phrase: ["같은 곳을 바라보며 함께 걸어가요"],
+    inputPhrase: ["같은 곳을 바라보며 함께 걸어가요", "서로의 곁에 오래 머물러요"],
     phraseSize: 100,
     ink: "#865755",
     font: '"Nanum Brush Script", cursive',
   },
   {
     name: "같은 계절",
-    phrase: ["같은 계절을 걷습니다"],
-    inputPhrase: ["같은 계절을 함께 걷습니다", "우리의 시간을 기억해 주세요"],
+    phrase: ["서로의 사계절을 사랑으로 채우길"],
+    inputPhrase: ["서로의 사계절을 사랑으로 채우길", "우리의 시간을 기억해 주세요"],
     phraseSize: 100,
     ink: "#344c62",
     font: '"Nanum Pen Script", cursive',
   },
   {
     name: "봄의 약속",
-    phrase: ["우리, 결혼합니다"],
-    inputPhrase: ["우리, 이제 결혼합니다", "사랑으로 함께 시작합니다"],
+    phrase: ["봄처럼 설레고 꽃처럼 피어나는 계절"],
+    inputPhrase: ["봄처럼 설레고 꽃처럼 피어나는 계절", "사랑으로 함께 시작합니다"],
     phraseSize: 120,
     ink: "#365446",
     font: '"East Sea Dokdo", cursive',
   },
   {
     name: "오래도록",
-    phrase: ["오늘의 약속", "오래도록"],
-    inputPhrase: ["오늘의 약속을 기억해요", "오래도록 행복하게 살겠습니다"],
+    phrase: ["함께하는 모든", "순간이 행복하길"],
+    inputPhrase: ["함께하는 모든\n순간이 행복하길", "오래도록 행복하게 살겠습니다"],
     phraseSize: 80,
     ink: "#78502e",
     font: '"Gowun Batang", "Noto Serif KR", serif',
@@ -123,7 +123,7 @@ export function renderCalligraphy(canvas, theme, names, phrase = null) {
   const center = height * 0.45;
   if (theme.border) drawPostcardBorder(ctx, canvas);
   ctx.font = `${(theme.phraseSize || 108) * scale}px ${theme.font}`;
-  const linesToRender = phrase ? [phrase] : theme.phrase;
+  const linesToRender = phrase ? phrase.split(/\r?\n/) : theme.phrase;
   linesToRender.forEach((line, index) => {
     ctx.fillText(line, width / 2, center + (index - (linesToRender.length - 1) / 2) * lineStep, width - 240 * scale);
   });
